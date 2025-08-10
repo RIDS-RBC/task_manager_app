@@ -1,0 +1,1022 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ task.title }} - Task Manager{% endblock %}
+{% block extra_head %}
+<meta name="csrf-token" content="{{ csrf_token }}">
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'dashboard' %}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'task_list' %}">Tasks</a></li>
+                <li class="breadcrumb-item active">{{ task.title|truncatechars:30 }}</li>
+            </ol>
+        </nav>
+    </div>
+    <div>
+        {% if user_can_edit %}
+        <a href="{% url 'task_edit' task.id %}" class="btn btn-outline-primary">
+            <i class="bi bi-pencil"></i> Edit
+        </a>
+        {% endif %}
+        <a href="{% url 'task_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Tasks
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Task Details -->
+    <div class="col-lg-8">
+        <div class="card priority-{{ task.priority }}">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h4 class="mb-1">{{ task.title }}</h4>
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="status-badge status-{{ task.status }}">
+                                {{ task.get_status_display }}
+                            </span>
+                            <span class="badge bg-secondary">{{ task.get_priority_display }}</span>
+                            {% if task.is_overdue %}
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-exclamation-triangle"></i> Overdue
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <!-- FIXED: Use permission flag from view -->
+                    {% if user_can_update_status %}
+                    <div class="dropdown">
+                        <button class="btn btn-success dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-check-circle"></i> Update Status
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'pending')">
+                                <i class="bi bi-clock text-warning"></i> Pending
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'in_progress')">
+                                <i class="bi bi-arrow-clockwise text-info"></i> In Progress
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'review')">
+                                <i class="bi bi-eye text-info"></i> Under Review
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'completed')">
+                                <i class="bi bi-check-circle text-success"></i> Completed
+                            </a></li>
+                            <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'cancelled')">
+                                <i class="bi bi-x-circle text-danger"></i> Cancelled
+                            </a></li>
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <h6><i class="bi bi-file-text"></i> Description</h6>
+                    <div class="task-desc-preview">
+                        {{ task.description|safe }}
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="bi bi-info-circle"></i> Task Information</h6>
+                        <table class="table table-sm">
+                            <tbody>
+                                <tr>
+                                    <td><strong>Created by:</strong></td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="user-avatar me-2" style="width: 25px; height: 25px; font-size: 0.7rem;">
+                                                {{ task.created_by.first_name.0|default:task.created_by.username.0|upper }}
+                                            </div>
+                                            {{ task.created_by.get_full_name|default:task.created_by.username }}
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Assigned to:</strong></td>
+                                    <td>
+                                        <!-- FIXED: Handle multiple assignees properly -->
+                                        {% with assignees=task.assigned_to.all %}
+                                            {% if assignees %}
+                                                {% if assignees.count == 1 %}
+                                                    <!-- Single assignee -->
+                                                    {% with assignee=assignees.first %}
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="user-avatar me-2" style="width: 25px; height: 25px; font-size: 0.7rem;">
+                                                            {{ assignee.first_name.0|default:assignee.username.0|upper }}
+                                                        </div>
+                                                        {{ assignee.get_full_name|default:assignee.username }}
+                                                    </div>
+                                                    {% endwith %}
+                                                {% else %}
+                                                    <!-- Multiple assignees -->
+                                                    <div>
+                                                        {% for assignee in assignees %}
+                                                        <div class="d-flex align-items-center mb-1">
+                                                            <div class="user-avatar me-2" style="width: 20px; height: 20px; font-size: 0.6rem;">
+                                                                {{ assignee.first_name.0|default:assignee.username.0|upper }}
+                                                            </div>
+                                                            <small>{{ assignee.get_full_name|default:assignee.username }}</small>
+                                                        </div>
+                                                        {% endfor %}
+                                                        <small class="text-muted">{{ assignees.count }} team members</small>
+                                                    </div>
+                                                {% endif %}
+                                            {% else %}
+                                                <span class="text-muted">Unassigned</span>
+                                            {% endif %}
+                                        {% endwith %}
+                                    </td>
+                                </tr>
+                                <tr>
+                            <td><strong>Division/Organization:</strong></td>
+                            <td>
+                                {% with assignees=task.assigned_to.all %}
+                                    {% if assignees %}
+                                        {% for assignee in assignees %}
+                                            <div>
+                                                
+                                                {% if assignee.division %}
+                                                    Division: {{ assignee.division }}
+                                                {% elif assignee.organization %}
+                                                 {{ assignee.organization }}
+                                                {% else %}
+                                                    <span class="text-muted">Not set</span>
+                                                {% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">Unassigned</span>
+                                    {% endif %}
+                                {% endwith %}
+                            </td>
+                        </tr>
+                                {% if task.project %}
+                                <tr>
+                                    <td><strong>Project:</strong></td>
+                                    <td>
+                                        <a href="{% url 'project_detail' task.project.id %}">{{ task.project.title }}</a>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                                <tr>
+                                    <td><strong>Created:</strong></td>
+                                    <td>{{ task.created_at|date:"M d, Y H:i" }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Last updated:</strong></td>
+                                    <td>{{ task.updated_at|date:"M d, Y H:i" }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <h6><i class="bi bi-calendar-event"></i> Timeline & Progress</h6>
+                        <table class="table table-sm">
+                            <tbody>
+                                <tr>
+                                    <td><strong>Due date:</strong></td>
+                                    <td>
+                                        {% if task.due_date %}
+                                            {{ task.due_date|date:"M d, Y H:i" }}
+                                            {% if task.is_overdue %}
+                                                <span class="badge bg-danger ms-1">Overdue</span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="text-muted">No due date set</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Estimated hours:</strong></td>
+                                    <td>{{ task.estimated_hours|default:"Not specified" }}</td>
+                                </tr>
+                                <!-- <tr>
+                                    <td><strong>Actual hours:</strong></td>
+                                    <td>{{ task.actual_hours|default:"Not tracked" }}</td>
+                                </tr> -->
+                                <tr>
+                                    <td><strong>Progress:</strong></td>
+                                    <td>
+                                        <div class="progress" style="height: 8px;">
+                                            <div class="progress-bar" role="progressbar" 
+                                                 style="width: {{ task.progress_percentage }}%" 
+                                                 aria-valuenow="{{ task.progress_percentage }}" 
+                                                 aria-valuemin="0" aria-valuemax="100">
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">{{ task.progress_percentage }}% complete</small>
+                                    </td>
+                                </tr>
+                                {% if task.completed_at %}
+                                <tr>
+                                    <td><strong>Completed:</strong></td>
+                                    <td>{{ task.completed_at|date:"M d, Y H:i" }}</td>
+                                </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+<!-- Attachments Section -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-paperclip"></i> Attachments 
+            {% with attachments=task.attachments.all %}
+                <span class="badge bg-secondary">{{ attachments.count }}</span>
+        </h5>
+    </div>
+    <div class="card-body">
+{% if can_add_attachments %}
+    <form method="post" enctype="multipart/form-data" class="mb-3">
+        {% csrf_token %}
+        <div class="input-group">
+            <!-- Change this line -->
+            <input type="file" name="file" class="form-control" required 
+                   accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.png,.jpg,.jpeg,.zip">
+            <!-- Add name="upload_task_file" to match the view's check -->
+            <button type="submit" name="upload_task_file" class="btn btn-primary">
+                <i class="bi bi-paperclip"></i> Add File
+            </button>
+        </div>
+        <small class="text-muted mt-1 d-block">
+            <i class="bi bi-info-circle"></i> 
+            Supported formats: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, Images, ZIP
+        </small>
+    </form>
+{% endif %}
+
+        {% if attachments %}
+            <div class="row g-3">
+                {% for attachment in attachments %}
+                <div class="col-md-6">
+                    <div class="border rounded p-3 attachment-card">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center flex-grow-1">
+                                <i class="{{ attachment.get_file_icon_class }} me-2 fs-4"></i>
+                                <div class="text-truncate">
+                                    <h6 class="mb-0 text-truncate">{{ attachment.filename }}</h6>
+                                    <small class="text-muted d-block">
+                                        {{ attachment.get_file_size_display }} • 
+                                        {{ attachment.uploaded_at|date:"M d, Y H:i" }}
+                                    </small>
+                                    <small class="text-muted d-block">
+                                        Uploaded by {{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }}
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="btn-group btn-group-sm ms-2">
+                                <a href="{{ attachment.file.url }}" 
+                                   class="btn btn-outline-primary" 
+                                   target="_blank"
+                                   title="View file">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{{ attachment.file.url }}" 
+                                   class="btn btn-outline-secondary"
+                                   download
+                                   title="Download file">
+                                    <i class="bi bi-download"></i>
+                                </a>
+                                {% if user.is_admin or user == attachment.uploaded_by %}
+                                    <button class="btn btn-outline-danger" 
+                                            title="Delete file"
+                                            onclick="deleteAttachment({{ attachment.id }})">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-4">
+                <i class="bi bi-paperclip" style="font-size: 3rem; color: #e5e7eb;"></i>
+                <p class="text-muted mt-2">No attachments yet.</p>
+            </div>
+        {% endif %}
+        {% endwith %}
+    </div>
+</div>
+        
+<!-- Comments Section -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-chat-dots"></i> Comments 
+            <span class="badge bg-secondary">{{ comments.count }}</span>
+        </h5>
+    </div>
+    <div class="card-body">
+        <!-- Add Comment Form -->
+        {% if can_add_comments %}
+            <form method="post" class="mb-4">
+                {% csrf_token %}
+                <div class="mb-3">
+                    {{ comment_form.content }}
+                    {% if comment_form.content.errors %}
+                        <div class="text-danger small mt-1">{{ comment_form.content.errors.0 }}</div>
+                    {% endif %}
+                </div>
+                <button type="submit" name="add_comment" class="btn btn-primary">
+                    <i class="bi bi-send"></i> Add Comment
+                </button>
+            </form>
+        {% endif %}
+        
+        <!-- Comments List -->
+        {% if comments %}
+            {% for comment in comments %}
+                {% if not comment.parent %}
+                <div class="comment-item {% if comment.is_internal %}border-warning{% endif %} mb-3 p-3 border rounded">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex align-items-center">
+                            <div class="user-avatar me-3" style="width: 35px; height: 35px; font-size: 0.8rem;">
+                                {{ comment.user.first_name.0|default:comment.user.username.0|upper }}
+                            </div>
+                            <div>
+                                <h6 class="mb-0">{{ comment.user.get_full_name|default:comment.user.username }}</h6>
+                                <small class="text-muted">
+                                    {{ comment.created_at|date:"M d, Y H:i" }}
+                                    {% if comment.is_internal %}
+                                        <span class="badge bg-warning ms-1">
+                                            <i class="bi bi-lock"></i> Internal
+                                        </span>
+                                    {% endif %}
+                                </small>
+                            </div>
+                        </div>
+                        {% if comment.created_at != comment.updated_at %}
+                            <small class="text-muted">Edited</small>
+                        {% endif %}
+                    </div>
+                    <p class="mb-0">{{ comment.content|linebreaks }}</p>
+                    
+                    <!-- Reply link -->
+                    <a href="#" class="reply-link" data-comment-id="{{ comment.id }}">Reply</a>
+                    
+                    <!-- Reply form (hidden by default) -->
+                    <form method="post" class="reply-form d-none mt-2" id="reply-form-{{ comment.id }}">
+                        {% csrf_token %}
+                        <input type="hidden" name="parent_id" value="{{ comment.id }}">
+                        <textarea name="content" class="form-control mb-2" rows="2" placeholder="Write a reply..."></textarea>
+                        <button type="submit" name="add_comment" class="btn btn-sm btn-primary">Reply</button>
+                    </form>
+                    
+                    <!-- Replies -->
+                    {% for reply in comment.replies.all %}
+                        <div class="ms-4 mt-2 border-start ps-3">
+                            <div class="d-flex align-items-center mb-1">
+                                <div class="user-avatar me-2" style="width: 25px; height: 25px; font-size: 0.7rem;">
+                                    {{ reply.user.first_name.0|default:reply.user.username.0|upper }}
+                                </div>
+                                <div>
+                                    <strong>{{ reply.user.get_full_name|default:reply.user.username }}</strong>
+                                    <small class="text-muted ms-2">{{ reply.created_at|date:"M d, Y H:i" }}</small>
+                                    {% if reply.is_internal %}
+                                        <span class="badge bg-warning ms-1">
+                                            <i class="bi bi-lock"></i> Internal
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div>{{ reply.content|linebreaks }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        {% else %}
+            <div class="text-center py-4">
+                <i class="bi bi-chat" style="font-size: 3rem; color: #e5e7eb;"></i>
+                <p class="text-muted mt-2">No comments yet. Be the first to comment!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+    </div>
+    <!-- Sidebar -->
+    <div class="col-lg-4">
+        <!-- Quick Actions -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-lightning"></i> Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <!-- FIXED: Use permission flag from view -->
+                    {% if user_can_update_status %}
+                    <button class="btn btn-success btn-sm" onclick="updateTaskStatus({{ task.id }}, 'completed')">
+                        <i class="bi bi-check-circle"></i> Mark as Completed
+                    </button>
+                    {% endif %}
+                    
+                    {% if user_can_edit %}
+                    <a href="{% url 'task_edit' task.id %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil"></i> Edit Task
+                    </a>
+                    {% endif %}
+                    {% if user == task.created_by %}
+                    <button class="btn btn-outline-warning btn-sm" onclick="showExtendDeadlineModal({{ task.id }}, '{{ task.due_date|date:'Y-m-d\\TH:i' }}')">
+                        <i class="bi bi-calendar-plus"></i> Extend Deadline
+                    </button>
+                    {% endif %}
+                    <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+                        <i class="bi bi-printer"></i> Print Task
+                    </button>
+                </div>
+            </div>
+        </div>
+                <!-- Extend Deadline Modal -->
+        <div class="modal fade" id="extendDeadlineModal" tabindex="-1" aria-labelledby="extendDeadlineModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form id="extend-deadline-form">
+            <div class="modal-content">
+                <div class="modal-header">
+                <h5 class="modal-title" id="extendDeadlineModalLabel">Extend Task Deadline</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                <label for="newDueDate" class="form-label">New Due Date</label>
+                <input type="datetime-local" class="form-control" id="newDueDate" name="newDueDate" required>
+                </div>
+                <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Deadline</button>
+                </div>
+            </div>
+            </form>
+        </div>
+        </div>
+        <!-- Task History -->
+        {% if task.history.all %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-clock-history"></i> Activity History
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for history in task.history.all|slice:":5" %}
+                <div class="d-flex align-items-start mb-3">
+                    <div class="user-avatar me-3" style="width: 30px; height: 30px; font-size: 0.7rem;">
+                        {{ history.user.first_name.0|default:history.user.username.0|upper }}
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="small">
+                            <strong>{{ history.user.get_full_name|default:history.user.username }}</strong>
+                            {{ history.action|lower }}
+                        </div>
+                        {% if history.old_value and history.new_value %}
+                        <div class="text-muted small">
+                            From: {{ history.old_value }} → {{ history.new_value }}
+                        </div>
+                        {% elif history.new_value %}
+                        <div class="text-muted small">
+                            {{ history.new_value }}
+                        </div>
+                        {% endif %}
+                        <div class="text-muted small">{{ history.timestamp|timesince }} ago</div>
+                    </div>
+                </div>
+                {% endfor %}
+                
+                {% if task.history.count > 5 %}
+                <div class="text-center">
+                    <small class="text-muted">{{ task.history.count|add:"-5" }} more activities...</small>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Related Tasks -->
+        {% if user.is_admin and task.project %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-link"></i> Project Tasks
+                </h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">Other tasks in {{ task.project.title }}</p>
+                <div class="text-center">
+                    <a href="{% url 'project_detail' task.project.id %}" class="btn btn-sm btn-outline-primary">
+                        View Project
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Avatar Styles */
+.user-avatar {
+    background: #4f46e5;
+    color: white;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+/* Status Badge Styles */
+.status-badge {
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.status-pending { background-color: #fef3c7; color: #92400e; }
+.status-in_progress { background-color: #dbeafe; color: #1e40af; }
+.status-review { background-color: #f3e8ff; color: #7c3aed; }
+.status-completed { background-color: #d1fae5; color: #065f46; }
+.status-cancelled { background-color: #fee2e2; color: #dc2626; }
+.status-blocked { background-color: #fecaca; color: #dc2626; }
+
+/* Priority Indicators */
+.priority-urgent { border-left: 4px solid #dc2626; }
+.priority-high { border-left: 4px solid #ea580c; }
+.priority-medium { border-left: 4px solid #d97706; }
+.priority-low { border-left: 4px solid #65a30d; }
+
+/* Comment Styles */
+.comment-item {
+    transition: background-color 0.2s;
+}
+
+.comment-item:hover {
+    background-color: #f8f9fa;
+}
+
+/* Progress Bar */
+.progress {
+    height: 8px;
+}
+
+/* File Attachment Styles */
+.file-icon {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+}
+
+.file-icon i {
+    font-size: 1.25rem;
+}
+
+/* File Type Colors */
+.file-pdf { color: #dc2626; }
+.file-word { color: #2563eb; }
+.file-excel { color: #16a34a; }
+.file-image { color: #0891b2; }
+.file-archive { color: #6b7280; }
+.file-text { color: #4b5563; }
+
+/* Attachment Card Styles */
+.attachment-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.attachment-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* Button Group Styles */
+.btn-group .btn:first-child {
+    border-top-left-radius: 0.375rem;
+    border-bottom-left-radius: 0.375rem;
+}
+
+.btn-group .btn:last-child {
+    border-top-right-radius: 0.375rem;
+    border-bottom-right-radius: 0.375rem;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+function updateTaskStatus(taskId, newStatus) {
+    const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+    if (!csrfToken) {
+        Swal.fire('Error', 'CSRF token not found', 'error');
+        return;
+    }
+
+    // Check if status is changing to "in_progress" - if so, require comment
+    if (newStatus === 'in_progress') {
+        Swal.fire({
+            title: 'Provide Reason for In Progress',
+            html: `
+                <p class="mb-3">Please provide a comment about why the task is still under progress:</p>
+                <textarea id="progressComment" class="form-control" rows="4" 
+                    placeholder="What have you done so far on this task and provide the plan for the next move"></textarea>
+            `,
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonText: 'Update Status & Add Comment',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#28a745',
+            preConfirm: () => {
+                const comment = document.getElementById('progressComment').value.trim();
+                if (!comment) {
+                    Swal.showValidationMessage('Please provide a comment before changing status to In Progress');
+                    return false;
+                }
+                return comment;
+            },
+            allowOutsideClick: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                updateStatusWithComment(taskId, newStatus, result.value, csrfToken);
+            }
+        });
+    } else {
+        updateStatusOnly(taskId, newStatus, csrfToken);
+    }
+}
+
+function updateStatusWithComment(taskId, status, comment, csrfToken) {
+    // Show loading
+    Swal.fire({
+        title: 'Updating...',
+        text: 'Please wait while we update the task status and add your comment.',
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        willOpen: () => Swal.showLoading()
+    });
+    
+    // Update status first
+    fetch(`/tasks/${taskId}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Add comment
+            return fetch(`/tasks/${taskId}/add-comment/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    content: comment,
+                    is_internal: false
+                })
+            });
+        } else {
+            throw new Error(data.error || 'Failed to update status');
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            Swal.fire({
+                title: 'Success!',
+                text: 'Task status updated and comment added successfully.',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            }).then(() => {
+                // Reload page to show changes
+                location.reload();
+            });
+        } else {
+            throw new Error(data.error || 'Failed to add comment');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        Swal.fire({
+            title: 'Error',
+            text: 'Failed to update status. Please try again.',
+            icon: 'error'
+        });
+    });
+}
+
+function updateStatusOnly(taskId, status, csrfToken) {
+    // Regular status update without comment requirement
+    fetch(`/tasks/${taskId}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            Swal.fire({
+                title: 'Success!',
+                text: 'Task status updated successfully',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            }).then(() => {
+                location.reload();
+            });
+        } else {
+            Swal.fire('Error', data.error || 'Failed to update status', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        Swal.fire('Error', 'Failed to update status', 'error');
+    });
+}
+
+// Auto-resize comment textarea
+const textarea = document.querySelector('textarea[name="content"]');
+if (textarea) {
+    textarea.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = (this.scrollHeight) + 'px';
+    });
+}
+
+// Add to your existing extra_js block
+function deleteAttachment(attachmentId) {
+    Swal.fire({
+        title: 'Delete Attachment?',
+        text: 'This action cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc3545',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Yes, delete it!'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            const taskId = {{ task.id }}; // Add this line
+            
+            fetch(`/tasks/attachment/${attachmentId}/delete/`, { 
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken,
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire(
+                        'Deleted!',
+                        'The attachment has been deleted.',
+                        'success'
+                    ).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    throw new Error(data.error || 'Failed to delete attachment');
+                }
+            })
+            .catch(error => {
+                Swal.fire(
+                    'Error!',
+                    'Failed to delete attachment.',
+                    'error'
+                );
+            });
+        }
+    });
+}
+// function updateTaskStatus(taskId, newStatus, csrfToken) {
+//     fetch(`/tasks/${taskId}/update-status/`, {
+//         method: 'POST',
+//         headers: {
+//             'Content-Type': 'application/json',
+//             'X-CSRFToken': csrfToken
+//         },
+//         body: JSON.stringify({ status: newStatus })
+//     })
+//     .then(response => response.json())
+//     .then(data => {
+//         if (data.success) {
+//             location.reload();
+//         } else if (data.needs_file_upload) {
+//             Swal.fire({
+//                 title: 'File Required',
+//                 text: data.message,
+//                 icon: 'warning',
+//                 showCancelButton: true,
+//                 confirmButtonText: 'Upload File',
+//                 cancelButtonText: 'Cancel'
+//             }).then((result) => {
+//                 if (result.isConfirmed) {
+//                     // Focus or scroll to the file upload input
+//                     const fileInput = document.querySelector('input[name="files"]');
+//                     if (fileInput) {
+//                         fileInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+//                         fileInput.focus();
+//                         fileInput.click(); // Optionally open file picker
+//                     }
+//                 }
+//             });
+//         } else {
+//             Swal.fire('Error', data.error || 'Failed to update status', 'error');
+//         }
+//     })
+//     .catch(error => {
+//         Swal.fire('Error', 'Failed to update status', 'error');
+//     });
+// }
+function updateStatusOnly(taskId, status, csrfToken) {
+    fetch(`/tasks/${taskId}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            Swal.fire({
+                title: 'Success!',
+                text: 'Task status updated successfully',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            }).then(() => {
+                location.reload();
+            });
+        } else if (data.needs_file_upload) {
+            Swal.fire({
+                title: 'File Required',
+                text: data.message,
+                icon: 'warning',
+                showCancelButton: true,
+                showDenyButton: true,
+                confirmButtonText: 'Upload File',
+                denyButtonText: 'No File',
+                cancelButtonText: 'Cancel',
+                html: `
+                    <input type="file" id="swal-file-input" class="form-control mt-3" />
+                `,
+                preConfirm: () => {
+                    const fileInput = Swal.getPopup().querySelector('#swal-file-input');
+                    if (!fileInput.files || !fileInput.files[0]) {
+                        Swal.showValidationMessage('Please select a file to upload.');
+                        return false;
+                    }
+                    return fileInput.files[0];
+                }
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    // Upload the file via AJAX
+                    const formData = new FormData();
+                    formData.append('file', result.value);
+                    formData.append('status', 'completed');
+                    formData.append('csrfmiddlewaretoken', csrfToken);
+
+                    fetch(`/tasks/${taskId}/upload-and-complete/`, {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            Swal.fire({
+                                title: 'Success!',
+                                text: 'File uploaded and task marked as completed.',
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire('Error', data.error || 'Failed to upload file.', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        Swal.fire('Error', 'Failed to upload file.', 'error');
+                    });
+                } else if (result.isDenied) {
+                    // Mark as completed without a file
+                    fetch(`/tasks/${taskId}/update-status/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrfToken
+                        },
+                        body: JSON.stringify({ status: 'completed', no_file: true })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            Swal.fire({
+                                title: 'Success!',
+                                text: 'Task marked as completed without a file.',
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire('Error', data.error || 'Failed to update status', 'error');
+                        }
+                    })
+                    .catch(error => {
+                        Swal.fire('Error', 'Failed to update status', 'error');
+                    });
+                }
+            });
+        } else {
+            Swal.fire('Error', data.error || 'Failed to update status', 'error');
+        }
+    })
+    .catch(error => {
+        Swal.fire('Error', 'Failed to update status', 'error');
+    });
+}
+function showExtendDeadlineModal(taskId, currentDueDate) {
+    const modal = new bootstrap.Modal(document.getElementById('extendDeadlineModal'));
+    document.getElementById('newDueDate').value = currentDueDate;
+    modal.show();
+
+    // Attach submit handler
+    const form = document.getElementById('extend-deadline-form');
+    form.onsubmit = function(e) {
+        e.preventDefault();
+        const newDueDate = document.getElementById('newDueDate').value;
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        fetch(`/tasks/${taskId}/extend-deadline/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ due_date: newDueDate })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert(data.error || 'Failed to update deadline.');
+            }
+        });
+    };
+}            
+// Comment form validation
+const commentForm = document.querySelector('form textarea[name="content"]')?.closest('form');
+if (commentForm) {
+    commentForm.addEventListener('submit', function(e) {
+        const content = commentForm.querySelector('textarea[name="content"]')?.value.trim();
+        if (!content) {
+            e.preventDefault();
+            Swal.fire('Error', 'Please enter a comment before submitting.', 'warning');
+            return;
+        }
+    });
+}
+document.querySelectorAll('.reply-link').forEach(link => {
+    link.addEventListener('click', function(e) {
+        e.preventDefault();
+        const commentId = this.getAttribute('data-comment-id');
+        document.querySelectorAll('.reply-form').forEach(f => f.classList.add('d-none'));
+        document.getElementById('reply-form-' + commentId).classList.remove('d-none');
+    });
+});
+</script>
+{% endblock %}

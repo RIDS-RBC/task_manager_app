@@ -1,0 +1,824 @@
+{% extends 'base.html' %}
+
+{% block title %}User Management - Task Manager{% endblock %}
+
+{% block content %}
+<!-- Message Container for Dynamic Alerts -->
+<div id="message-container" class="mb-3"></div>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h2 mb-0">User Management</h1>
+        <p class="text-muted">Manage users in your {% if user.is_super_admin %}organization{% else %}division{% endif %}</p>
+    </div>
+    <div>
+        <a href="{% url 'register' %}" class="btn btn-primary">
+            <i class="bi bi-person-plus"></i> Add New User
+        </a>
+    </div>
+</div>
+
+<!-- Search and Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-6">
+                <label for="search" class="form-label">Search Users</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control" id="search" name="search" 
+                           value="{{ search_query|default:'' }}" placeholder="Search by name, username, or email...">
+                </div>
+            </div>
+            
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search"></i> Search
+                </button>
+                <a href="{% url 'user_management' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-circle"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Users List -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="bi bi-people"></i> 
+            Users 
+            {% if page_obj.paginator.count %}
+                <span class="badge bg-secondary">{{ page_obj.paginator.count }}</span>
+            {% endif %}
+        </h5>
+        <div class="btn-group btn-group-sm" role="group">
+            <input type="radio" class="btn-check" name="view" id="table-view" checked>
+            <label class="btn btn-outline-primary" for="table-view">
+                <i class="bi bi-table"></i>
+            </label>
+            <input type="radio" class="btn-check" name="view" id="grid-view">
+            <label class="btn btn-outline-primary" for="grid-view">
+                <i class="bi bi-grid-3x3"></i>
+            </label>
+        </div>
+    </div>
+<div class="card-body p-0">
+    {% if page_obj %}
+        <!-- Table View -->
+        <div id="table-view-content">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="py-3">User</th>
+                            <th>Contact</th>
+                            <th>Division/organization</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Joined</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user_item in page_obj %}
+                        <tr id="user-row-{{ user_item.id }}">
+                            <!-- User Info Column -->
+                            <td style="min-width: 200px;">
+                                <div class="d-flex align-items-center">
+                                    <div class="user-avatar me-3">
+                                        {{ user_item.first_name.0|default:user_item.username.0|upper }}
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-0">{{ user_item.get_full_name|default:user_item.username }}</h6>
+                                        <small class="text-muted">@{{ user_item.username }}</small>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <!-- Contact Info Column -->
+                            <td style="min-width: 180px;">
+                                <div class="small mb-1">
+                                    <i class="bi bi-envelope text-muted"></i> {{ user_item.email }}
+                                </div>
+                                {% if user_item.phone %}
+                                <div class="small text-muted">
+                                    <i class="bi bi-telephone"></i> {{ user_item.phone }}
+                                </div>
+                                {% endif %}
+                            </td>
+
+                            <!-- Division/Organization Column -->
+                            <td>
+                                {% if user_item.division %}
+                                    <span class="badge bg-info">{{ user_item.division.name }}</span>
+                                {% elif user_item.organization %}
+                                    <span class="badge bg-primary">{{ user_item.organization }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">N/A</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Role Column -->
+                            <td>
+                                {% if user_item.role == 'super_admin' %}
+                                    <span class="badge bg-danger">Super Admin</span>
+                                {% elif user_item.role == 'admin' %}
+                                    <span class="badge bg-warning">Admin</span>
+                                {% elif user_item.role == 'collaborator' %}
+                                    <span class="badge bg-info">Project Collaborator</span>
+                                {% elif user_item.role == 'collab_user' %}
+                                    <span class="badge bg-primary">Collaborator Team Member</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">User</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Status Column -->
+                            <td>
+                                <span class="badge bg-{% if user_item.is_active %}success{% else %}danger{% endif %}" 
+                                      id="status-badge-{{ user_item.id }}">
+                                    {% if user_item.is_active %}Active{% else %}Inactive{% endif %}
+                                </span>
+                            </td>
+
+                            <!-- Joined Date Column -->
+                            <td>
+                                <div class="small">{{ user_item.date_joined|date:"M d, Y" }}</div>
+                                <div class="text-muted small">{{ user_item.date_joined|timesince }} ago</div>
+                            </td>
+
+                            <!-- Actions Column -->
+                            <td class="text-end" style="min-width: 150px;">
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'user_edit' user_item.id %}" 
+                                       class="btn btn-outline-primary" 
+                                       title="Edit User">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="{% url 'task_list' %}?assigned_to={{ user_item.id }}" 
+                                       class="btn btn-outline-info" 
+                                       title="View Tasks">
+                                        <i class="bi bi-list-task"></i>
+                                    </a>
+                                    {% if user_item != user %}
+                                        <button class="btn btn-outline-{% if user_item.is_active %}warning{% else %}success{% endif %}" 
+                                                title="{% if user_item.is_active %}Deactivate{% else %}Activate{% endif %} User"
+                                                id="toggle-btn-{{ user_item.id }}"
+                                                onclick="toggleUserStatus({{ user_item.id }}, '{{ user_item.username }}', {{ user_item.is_active|yesno:'true,false' }}, '{{ user_item.get_full_name|default:user_item.username }}')">
+                                            <i class="bi bi-{% if user_item.is_active %}pause{% else %}play{% endif %}" 
+                                               id="toggle-icon-{{ user_item.id }}"></i>
+                                        </button>
+                                        {% if user.is_super_admin %}
+                                            <button class="btn btn-outline-danger"
+                                                    title="Delete User"
+                                                    onclick="deleteUser({{ user_item.id }}, '{{ user_item.username }}', '{{ user_item.get_full_name|default:user_item.username }}')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+</div>
+            
+               <!-- Grid View -->
+            <div id="grid-view-content" style="display: none;">
+                <div class="row p-3">
+                    {% for user_item in page_obj %}
+                    <div class="col-lg-4 col-md-6 mb-3">
+                        <div class="card h-100">
+                            <div class="card-body text-center">
+                                <!-- User Avatar -->
+                                <div class="user-avatar mx-auto mb-3" style="width: 60px; height: 60px; font-size: 1.5rem;">
+                                    {{ user_item.first_name.0|default:user_item.username.0|upper }}
+                                </div>
+                                
+                                <!-- User Info -->
+                                <h6 class="card-title mb-1">{{ user_item.get_full_name|default:user_item.username }}</h6>
+                                <p class="text-muted small mb-2">@{{ user_item.username }}</p>
+                                
+                                <!-- Role & Status Badges -->
+                                <div class="mb-3">
+                                    {% if user_item.role == 'super_admin' %}
+                                        <span class="badge bg-danger">Super Admin</span>
+                                    {% elif user_item.role == 'admin' %}
+                                        <span class="badge bg-warning">Admin</span>
+                                    {% elif user_item.role == 'collaborator' %}
+                                        <span class="badge bg-info">Project Collaborator</span>
+                                    {% elif user_item.role == 'collab_user' %}
+                                        <span class="badge bg-primary">Collaborator Team Member</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">User</span>
+                                    {% endif %}
+                                    
+                                    <span class="badge bg-{% if user_item.is_active %}success{% else %}danger{% endif %}">
+                                        {% if user_item.is_active %}Active{% else %}Inactive{% endif %}
+                                    </span>
+                                </div>
+                                
+                                <!-- Contact Information -->
+                                <div class="small text-muted mb-3">
+                                    <div class="mb-1">
+                                        <i class="bi bi-envelope"></i> {{ user_item.email }}
+                                    </div>
+                                    {% if user_item.phone %}
+                                    <div class="mb-1">
+                                        <i class="bi bi-telephone"></i> {{ user_item.phone }}
+                                    </div>
+                                    {% endif %}
+                                    <div class="mb-1">
+                                        <i class="bi bi-building"></i>
+                                        {% if user_item.division %}
+                                            {{ user_item.division.name }}
+                                        {% elif user_item.organization %}
+                                            {{ user_item.organization }}
+                                        {% else %}
+                                            <span class="text-muted">N/A</span>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <i class="bi bi-calendar"></i> Joined {{ user_item.date_joined|date:"M Y" }}
+                                    </div>
+                                </div>
+                                
+                                <!-- Action Buttons -->
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'user_edit' user_item.id %}" 
+                                    class="btn btn-outline-primary" 
+                                    title="Edit User">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="{% url 'task_list' %}?assigned_to={{ user_item.id }}" 
+                                    class="btn btn-outline-info" 
+                                    title="View Tasks">
+                                        <i class="bi bi-list-task"></i>
+                                    </a>
+                                    {% if user_item != user %}
+                                        <button class="btn btn-outline-{% if user_item.is_active %}warning{% else %}success{% endif %}"
+                                                title="{% if user_item.is_active %}Deactivate{% else %}Activate{% endif %} User"
+                                                onclick="toggleUserStatus({{ user_item.id }}, '{{ user_item.username }}', {{ user_item.is_active|yesno:'true,false' }}, '{{ user_item.get_full_name|default:user_item.username }}')">
+                                            <i class="bi bi-{% if user_item.is_active %}pause{% else %}play{% endif %}"></i>
+                                        </button>
+                                        {% if user.is_super_admin %}
+                                            <button class="btn btn-outline-danger"
+                                                    title="Delete User"
+                                                    onclick="deleteUser({{ user_item.id }}, '{{ user_item.username }}', '{{ user_item.get_full_name|default:user_item.username }}')">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- No Users Found Message -->
+            {% if not page_obj %}
+                <div class="text-center py-5">
+                    <i class="bi bi-people" style="font-size: 4rem; color: #e5e7eb;"></i>
+                    <h4 class="mt-3 text-muted">No users found</h4>
+                    <p class="text-muted">Try adjusting your search or add a new user.</p>
+                    <a href="{% url 'register' %}" class="btn btn-primary">
+                        <i class="bi bi-person-plus"></i> Add New User
+                    </a>
+                </div>
+            {% endif %}
+
+<!-- Pagination -->
+{% if page_obj.paginator.num_pages > 1 %}
+<nav aria-label="Users pagination" class="mt-4 mb-3">
+    <ul class="pagination justify-content-center">
+        <!-- First Page -->
+        <li class="page-item {% if page_obj.number == 1 %}disabled{% endif %}">
+            <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}">
+                <i class="bi bi-chevron-double-left"></i>
+            </a>
+        </li>
+
+        <!-- Previous Page -->
+        <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+            <a class="page-link" href="{% if page_obj.has_previous %}?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% else %}#{% endif %}">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+        </li>
+
+        <!-- Page Numbers -->
+        {% for i in page_obj.paginator.page_range %}
+            {% if i == page_obj.number %}
+                <li class="page-item active">
+                    <span class="page-link">{{ i }}</span>
+                </li>
+            {% elif i > page_obj.number|add:'-3' and i < page_obj.number|add:'3' %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ i }}{% if search_query %}&search={{ search_query }}{% endif %}">{{ i }}</a>
+                </li>
+            {% endif %}
+        {% endfor %}
+
+        <!-- Next Page -->
+        <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+            <a class="page-link" href="{% if page_obj.has_next %}?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% else %}#{% endif %}">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </li>
+
+        <!-- Last Page -->
+        <li class="page-item {% if page_obj.number == page_obj.paginator.num_pages %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}">
+                <i class="bi bi-chevron-double-right"></i>
+            </a>
+        </li>
+    </ul>
+
+    <!-- Page Information -->
+    <div class="text-center text-muted small mt-2">
+        Showing {{ page_obj.start_index }}-{{ page_obj.end_index }} of {{ page_obj.paginator.count }} users
+    </div>
+</nav>
+{% endif %}
+
+<!-- User Statistics -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h3 class="text-primary">{{ total_users }}</h3>
+                <p class="text-muted mb-0">Total Users</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h3 class="text-success">{{ active_users_count }}</h3>
+                <p class="text-muted mb-0">Active Users</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h3 class="text-warning">{{ admin_count }}</h3>
+                <p class="text-muted mb-0">Admins</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h3 class="text-info">{{ new_users_this_month }}</h3>
+                <p class="text-muted mb-0">New This Month</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999;">
+    <div class="d-flex justify-content-center align-items-center h-100">
+        <div class="spinner-border text-light" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+</div>
+
+<!-- Additional Styles -->
+<style>
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+#message-container {
+    position: sticky;
+    top: 20px;
+    z-index: 1050;
+}
+
+#message-container .alert {
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    font-weight: 500;
+}
+
+#message-container .alert-success {
+    background: linear-gradient(135deg, #56ab2f 0%, #a8e6cf 100%);
+    color: white;
+}
+
+#message-container .alert-danger {
+    background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+    color: white;
+}
+
+#message-container .alert-warning {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: white;
+}
+
+.alert .btn-close {
+    filter: brightness(0) invert(1);
+}
+
+/* Animation for messages */
+@keyframes slideInDown {
+    from {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+#message-container .alert.show {
+    animation: slideInDown 0.3s ease-out;
+}
+
+/* Loading spinner improvements */
+.spinner-border-sm {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* Modal improvements */
+.modal-content {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+.modal-header {
+    border-bottom: 1px solid #e9ecef;
+    padding: 1.25rem;
+}
+
+.modal-footer {
+    border-top: 1px solid #e9ecef;
+    padding: 1.25rem;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // FIXED: Define URLs as global variables so they work properly
+    const TOGGLE_USER_URL = "{% url 'toggle_user_status' 0 %}";
+    const DELETE_USER_URL = "{% url 'delete_user' 0 %}";
+    
+    // View toggle functionality
+    document.getElementById('table-view').addEventListener('change', function() {
+        if (this.checked) {
+            document.getElementById('table-view-content').style.display = 'block';
+            document.getElementById('grid-view-content').style.display = 'none';
+        }
+    });
+    
+    document.getElementById('grid-view').addEventListener('change', function() {
+        if (this.checked) {
+            document.getElementById('table-view-content').style.display = 'none';
+            document.getElementById('grid-view-content').style.display = 'block';
+        }
+    });
+    
+    // Search with debounce
+    let searchTimeout;
+    document.getElementById('search').addEventListener('input', function() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            this.form.submit();
+        }, 500);
+    });
+    
+    // Get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Show loading overlay
+    function showLoading() {
+        document.getElementById('loading-overlay').style.display = 'block';
+    }
+    
+    // Hide loading overlay
+    function hideLoading() {
+        document.getElementById('loading-overlay').style.display = 'none';
+    }
+    
+    // Show success/error message - IMPROVED VERSION
+    function showMessage(message, type = 'success') {
+        // Remove any existing messages
+        const existingAlerts = document.querySelectorAll('#message-container .alert');
+        existingAlerts.forEach(alert => alert.remove());
+        
+        // Create new alert element
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+        alertDiv.style.marginBottom = '1rem';
+        alertDiv.innerHTML = `
+            <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-triangle'}"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        `;
+        
+        // Insert into message container
+        const messageContainer = document.getElementById('message-container');
+        messageContainer.appendChild(alertDiv);
+        
+        // Scroll to top to show the message
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.classList.remove('show');
+                setTimeout(() => alertDiv.remove(), 150);
+            }
+        }, 5000);
+    }
+    
+    // Show confirmation dialog - IMPROVED WITH DYNAMIC MESSAGES
+    function showConfirmDialog(message, onConfirm, type = 'warning', confirmText = 'Confirm') {
+        // Create custom modal for better UX
+        const modalHtml = `
+            <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">
+                                <i class="bi bi-${type === 'danger' ? 'exclamation-triangle' : 'question-circle'} text-${type} me-2"></i>
+                                ${type === 'danger' ? 'Confirm Deletion' : 'Confirm Action'}
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-0">${message}</p>
+                            ${type === 'danger' ? '<p class="text-danger small mb-0 mt-2"><i class="bi bi-exclamation-triangle"></i> This action cannot be undone.</p>' : ''}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="button" class="btn btn-${type}" id="confirmButton">${confirmText}</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Remove existing modal if any
+        const existingModal = document.getElementById('confirmModal');
+        if (existingModal) {
+            existingModal.remove();
+        }
+        
+        // Add modal to body
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('confirmModal'));
+        modal.show();
+        
+        // Handle confirm button
+        document.getElementById('confirmButton').addEventListener('click', () => {
+            modal.hide();
+            onConfirm();
+        });
+        
+        // Clean up modal after hiding
+        document.getElementById('confirmModal').addEventListener('hidden.bs.modal', () => {
+            document.getElementById('confirmModal').remove();
+        });
+    }
+    
+    // FIXED: Toggle user status function with proper URL handling
+    function toggleUserStatus(userId, username, isActive, displayName) {
+    console.log('Toggle called with:', { userId, username, isActive, displayName });
+    
+    const action = isActive ? 'deactivate' : 'activate';
+    const actionCapital = isActive ? 'Deactivate' : 'Activate';
+    const message = `Are you sure you want to ${action} user "${displayName || username}"?`;
+
+    showConfirmDialog(message, function() {
+        showLoading();
+        
+        const toggleBtn = document.getElementById(`toggle-btn-${userId}`);
+        if (!toggleBtn) {
+            hideLoading();
+            showMessage('Button not found. Please refresh the page.', 'danger');
+            return;
+        }
+        
+        const originalBtnContent = toggleBtn.innerHTML;
+        toggleBtn.disabled = true;
+        toggleBtn.innerHTML = '<i class="spinner-border spinner-border-sm"></i>';
+
+        const toggleUrl = TOGGLE_USER_URL.replace('0', userId);
+        console.log('Making request to:', toggleUrl);
+
+        fetch(toggleUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        })
+        .then(response => {
+            console.log('Response status:', response.status);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            return response.json();
+        })
+        .then(data => {
+            hideLoading();
+            console.log('Response data:', data);
+            
+            if (data.success) {
+                // FIXED: Add null checks for elements that might not exist in grid view
+                const statusBadge = document.getElementById(`status-badge-${userId}`);
+                const toggleIcon = document.getElementById(`toggle-icon-${userId}`);
+                
+                if (data.new_status) {
+                    // User is now active
+                    if (statusBadge) {
+                        statusBadge.className = 'badge bg-success';
+                        statusBadge.textContent = 'Active';
+                    }
+                    if (toggleBtn) {
+                        toggleBtn.className = 'btn btn-outline-warning btn-sm';
+                        toggleBtn.title = 'Deactivate User';
+                    }
+                    if (toggleIcon) {
+                        toggleIcon.className = 'bi bi-pause';
+                    }
+                } else {
+                    // User is now inactive
+                    if (statusBadge) {
+                        statusBadge.className = 'badge bg-danger';
+                        statusBadge.textContent = 'Inactive';
+                    }
+                    if (toggleBtn) {
+                        toggleBtn.className = 'btn btn-outline-success btn-sm';
+                        toggleBtn.title = 'Activate User';
+                    }
+                    if (toggleIcon) {
+                        toggleIcon.className = 'bi bi-play';
+                    }
+                }
+                
+                // Update the onclick attribute for next toggle
+                if (toggleBtn) {
+                    const escapedUsername = username.replace(/'/g, "\\'");
+                    const escapedDisplayName = (displayName || username).replace(/'/g, "\\'");
+                    toggleBtn.setAttribute('onclick', `toggleUserStatus(${userId}, '${escapedUsername}', ${data.new_status}, '${escapedDisplayName}')`);
+                }
+                
+                // BONUS: Also update grid view elements if they exist
+                updateGridViewStatus(userId, data.new_status);
+                
+                showMessage(data.message, 'success');
+            } else {
+                showMessage(data.message || 'Something went wrong.', 'danger');
+            }
+        })
+        .catch(error => {
+            hideLoading();
+            console.error('Error details:', error);
+            showMessage(`Error: ${error.message}`, 'danger');
+        })
+        .finally(() => {
+            if (toggleBtn) {
+                toggleBtn.disabled = false;
+                toggleBtn.innerHTML = originalBtnContent;
+            }
+        });
+    }, 'warning', actionCapital);
+}
+
+// BONUS: Function to update grid view status badges
+function updateGridViewStatus(userId, isActive) {
+    // Find status badges in grid view (they don't have specific IDs)
+    const gridCards = document.querySelectorAll('#grid-view-content .card');
+    gridCards.forEach(card => {
+        // Look for cards that might contain this user's data
+        const badges = card.querySelectorAll('.badge');
+        badges.forEach(badge => {
+            if (badge.textContent.includes('Active') || badge.textContent.includes('Inactive')) {
+                if (isActive) {
+                    badge.className = 'badge bg-success';
+                    badge.textContent = 'Active';
+                } else {
+                    badge.className = 'badge bg-danger';
+                    badge.textContent = 'Inactive';
+                }
+            }
+        });
+    });
+}
+    // FIXED: Delete user function with proper URL handling
+    function deleteUser(userId, username, displayName) {
+        console.log('Delete called with:', { userId, username, displayName });
+        
+        const message = `Are you sure you want to permanently delete user "${displayName || username}"?<br><br>This will remove all their data including tasks and cannot be undone.`;
+
+        // Use custom confirmation dialog with danger styling
+        showConfirmDialog(message, function() {
+            // Show loading
+            showLoading();
+
+            // FIXED: Use the global URL variable and replace properly
+            const deleteUrl = DELETE_USER_URL.replace('0', userId);
+            console.log('Making delete request to:', deleteUrl);
+
+            // Make the request
+            fetch(deleteUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => {
+                console.log('Delete response status:', response.status);
+                console.log('Delete response ok:', response.ok);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                return response.json();
+            })
+            .then(data => {
+                hideLoading();
+                console.log('Delete response data:', data);
+                
+                if (data.success) {
+                    // Remove the user row from the table
+                    const userRow = document.getElementById(`user-row-${userId}`);
+                    if (userRow) {
+                        userRow.style.transition = 'opacity 0.3s ease-out';
+                        userRow.style.opacity = '0.3';
+                        setTimeout(() => {
+                            userRow.remove();
+                            // Update user count if visible
+                            updateUserCounts();
+                        }, 300);
+                    }
+                    
+                    // Show success message
+                    showMessage(data.message, 'success');
+                } else {
+                    // Handle API errors
+                    showMessage(data.message || 'Failed to delete user.', 'danger');
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                console.error('Delete error details:', error);
+                showMessage(`Delete error: ${error.message}`, 'danger');
+            });
+        }, 'danger', 'Delete User');
+    }
+
+    // Update user counts after deletion
+    function updateUserCounts() {
+        // Refresh the page after a short delay to update statistics
+        setTimeout(() => {
+            window.location.reload();
+        }, 1500);
+    }
+</script>
+{% endblock %}

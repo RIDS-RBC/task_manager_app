@@ -1,0 +1,578 @@
+% Chapter 3
+
+\chapter{Methodology} % Main chapter title
+
+\label{Chapter3} % For referencing the chapter elsewhere, use \ref{Chapter3} 
+
+%----------------------------------------------------------------------------------------
+
+% Define some commands to keep the formatting separated from the content 
+
+%----------------------------------------------------------------------------------------
+
+\section{Research Design}
+
+This research employs a quantitative, simulation-based approach to develop and validate an interpretable machine learning framework for predicting Type 2 Diabetes (T2D) risk in Rwanda. Given the inherent challenges associated with accessing comprehensive, high-quality real-world clinical datasets in resource-constrained settings, a synthetic data generation methodology is adopted. This approach allows for the creation of a realistic dataset that mirrors the demographic, lifestyle, and clinical risk factor distributions observed in the Rwandan population, as informed by existing epidemiological studies and national health surveys. The research design is structured around a multi-phase machine learning pipeline, encompassing data simulation, exploratory data analysis (EDA), model development and training, rigorous model evaluation, feature importance analysis, and advanced synthetic data validation techniques, including copula-based modeling and transferability testing. The overarching goal is to produce a robust and interpretable predictive model that can inform public health strategies and facilitate early intervention for T2D in Rwanda.
+
+\section{Population of the Study}
+
+The study focuses on the adult population of Rwanda, specifically individuals aged 15 to 75 years. This age range is chosen to align with national survey practices and to capture the full spectrum of T2D risk across different adult age groups, including early-onset cases and older adults. The demographic characteristics of this population, such as gender distribution (approximately 52% female and 48% male) and urban/rural residence (approximately 31% urban), are based on the 2022 Rwandan census and other national reports. These population parameters are crucial for ensuring the ecological validity and representativeness of the simulated dataset, allowing the developed framework to be directly applicable to the Rwandan context.
+
+\section{Sample Size and Sampling Technique}
+
+To overcome the limitations of real-world data availability and ethical considerations, a synthetic dataset of 10,000 individuals was generated. This sample size was chosen to be sufficiently large to capture the statistical properties and inter-variable relationships observed in real populations, while also providing enough data for robust machine learning model training, validation, and testing. The sampling technique employed is a synthetic data generation methodology, which involves simulating individual-level data based on predefined statistical distributions and epidemiological correlations derived from existing Rwandan health surveys and broader Sub-Saharan African studies. This approach ensures that the synthetic sample accurately reflects the demographic, lifestyle, and clinical risk factor distributions of the target population without directly using sensitive patient data.
+
+\section{Data Collection Techniques}
+
+Given the constraints of real-world data collection, this study utilized a sophisticated data simulation technique as its primary \'data collection\' method. This involved generating a synthetic dataset that mimics the characteristics of a real Rwandan population relevant to Type 2 Diabetes (T2D) risk. The process was meticulously designed to ensure statistical fidelity and clinical plausibility, encompassing:
+
+\subsection{Continuous Data Simulation}
+
+Continuous variables such as age, Body Mass Index (BMI), Systolic Blood Pressure (SBP), Diastolic Blood Pressure (DBP), and fasting glucose levels were simulated using a multivariate normal distribution. This method was chosen to accurately represent the natural dependencies and correlations observed among these biological and health-related factors. The simulation was guided by a mean vector and a covariance matrix, which were carefully derived from epidemiological research and existing literature on T2D risk factors in Rwanda and Sub-Saharan Africa. The covariance matrix was constructed to encapsulate the established relationships between these variables, ensuring that the synthetic data reflects real-world correlations (e.g., positive correlation between age and blood pressure).
+
+\subsubsection{Theoretical Justification for Continuous Variable Simulation}
+
+The simulation of continuous variables is grounded in multivariate statistical modeling, emphasizing the preservation of dependence structures among features through a multivariate normal (MVN) distribution. This ensures that synthetic values not only match univariate statistical properties (mean, variance) but also reflect realistic pairwise relationships via a structured covariance matrix. The multivariate normal distribution is defined as $X \sim N(\mu, \Sigma)$, where $X \in \mathbb{R}^d$ is the random vector of $d$ continuous variables, $\mu \in \mathbb{R}^d$ is the mean vector, and $\Sigma \in \mathbb{R}^{d \times d}$ is the covariance matrix, encoding variances and covariances. This formulation ensures that the simulated variables respect real-world correlations.
+
+\subsubsection{Symmetric Positive-Definite (SPD) Matrices in Simulation}
+
+For sampling from a multivariate normal distribution, the covariance matrix $\Sigma$ must be symmetric and positive-definite (PD). Symmetry ensures that $\text{Cov}(X_i, X_j) = \text{Cov}(X_j, X_i)$, while positive-definiteness ensures all eigenvalues of $\Sigma$ are strictly positive, guaranteeing the matrix is invertible and the distribution is well-defined. SPD matrices are crucial for numerical stability, uniqueness of decomposition, and ensuring that optimization algorithms in machine learning converge properly.
+
+\subsubsection{Cholesky Decomposition: Enabling Structured Sampling}
+
+To simulate random vectors from $N(\mu, \Sigma)$, Cholesky decomposition factorizes $\Sigma$ as $\Sigma = LL^{\top}$, where $L$ is a lower triangular matrix. Random vectors are then generated as $X = \mu + LZ$, where $Z \sim N(0, I_d)$ is a vector of independent standard normal variables. This transformation introduces the desired correlation structure into the simulated data. The Cholesky decomposition algorithm computes $L$ systematically, ensuring efficiency for moderately sized covariance matrices. Modern scientific computing libraries like NumPy handle this decomposition internally, abstracting the complexity.
+
+\subsubsection{Dependency Descriptions and Correlations}
+
+The correlation structure was established based on epidemiological evidence:
+\begin{itemize}
+    \item \textbf{Age $\leftrightarrow$ BMI:} Correlation: +0.25. Based on Rwanda STEPwise data.
+    \item \textbf{Age $\leftrightarrow$ SBP:} Correlation: +0.55. Confirmed in STEPwise and SSA studies.
+    \item \textbf{Age $\leftrightarrow$ DBP:} Correlation: +0.45. From STEPwise.
+    \item \textbf{Age $\leftrightarrow$ Glucose:} Correlation: +0.30. Found in STEPwise and SSA data.
+    \item \textbf{BMI $\leftrightarrow$ SBP:} Correlation: +0.40. Supported by SSA studies.
+    \item \textbf{BMI $\leftrightarrow$ DBP:} Correlation: +0.35.
+    \item \textbf{BMI $\leftrightarrow$ Glucose:} Correlation: +0.50. Seen in global studies and SSA data.
+    \item \textbf{SBP $\leftrightarrow$ DBP:} Correlation: +0.80. Supported by global studies.
+    \item \textbf{SBP $\leftrightarrow$ Glucose:} Correlation: +0.20.
+    \item \textbf{DBP $\leftrightarrow$ Glucose:} Correlation: +0.15.
+\end{itemize}
+
+\subsubsection{Covariance Matrix Construction}
+
+The covariance matrix captures essential information about the relationships between continuous variables. Each variable\'s covariance and variance are determined using the correlation coefficients from the Variable Pair Dependencies. The mean vector and covariance matrix used in the simulation are:
+
+\begin{equation}
+\mu = [38, 24.8, 128, 82, 102.5]
+\end{equation}
+
+\begin{equation}
+\Sigma = \begin{pmatrix} 
+144.00 & 12.90 & 99.00 & 54.00 & 77.51 \\
+12.90 & 18.49 & 25.80 & 15.05 & 46.29 \\
+99.00 & 25.80 & 225.00 & 120.00 & 64.59 \\
+54.00 & 15.05 & 120.00 & 100.00 & 32.30 \\
+77.51 & 46.29 & 64.59 & 32.30 & 233.81
+\end{pmatrix}
+\end{equation}
+
+\begin{table}[h!]
+\centering
+\caption{Distribution Parameters Summary for Continuous Variables}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+Variable & Distribution Type & Mean ($\mu$) & SD ($\sigma$) & Variance ($\sigma^2$) \\
+\hline
+Age      & Truncated Normal [15–75]  & 38  & 12  & 144 \\
+BMI      & Truncated Normal [15–45]  & 24.8 & 4.3 & 18.49 \\
+SBP      & Truncated Normal [90–200] & 128 & 15 & 225 \\
+DBP      & Truncated Normal [60–120] & 82  & 10  & 100 \\
+Glucose  & Gaussian Mixture (2 comp.) & 102.5 & 21.53 & 233.81 \\
+\hline
+\end{tabular}
+\label{tab:continuous_params}
+\end{table}
+
+To ensure clinical plausibility, the simulated continuous values were clipped to fall within biologically realistic limits: Age (15 to 75 years), BMI (15 to 45 kg/m²), SBP (90 to 200 mmHg), DBP (60 to 120 mmHg), and Glucose (60 to 250 mg/dL). This truncation preserves the underlying correlation structure while maintaining medical reasonableness.
+
+\subsection{Categorical Data Simulation}
+
+Categorical variables were simulated based on predefined probabilities and conditional distributions, reflecting known epidemiological patterns and demographic characteristics relevant to T2D risk. These include:
+
+\begin{itemize}
+    \item \textbf{Sex:} Simulated as either Male (48%) or Female (52%), reflecting Rwanda\'s adult population proportions.
+    \item \textbf{Residence:} Simulated as Urban (31%) or Rural (69%), based on NISR reports and projected urbanization rates.
+    \item \textbf{Smoking and Alcohol Use:} Probabilities were made conditional on both sex and age group, reflecting real-world behavioral patterns where prevalence varies significantly across these demographic strata. Age was binned into groups (15-24, 25-34, 35-44, 45-54, 55-64, 65+), and a probability matrix was used to assign likelihoods for each sex-age group combination.
+    \item \textbf{Physical Activity:} Levels (Low, Moderate, High) were simulated based on individual\'s residence (Urban or Rural), reflecting differences in lifestyle opportunities and norms. Proportions were derived from Rwanda STEPwise data.
+    \item \textbf{Family History of Diabetes:} This binary variable was simulated with a fixed probability of 20%, drawn from Sub-Saharan African meta-analyses, as Rwanda-specific data was unavailable.
+\end{itemize}
+
+\subsection{Target (Diabetes Status) Simulation}
+
+The target variable, \texttt{diabetes\_status} (a binary indicator), was simulated to reflect a realistic prevalence and establish a clear relationship with the simulated risk factors. A \texttt{logit} score was calculated for each individual using a linear model with predefined beta coefficients, mimicking the influence of various factors on diabetes risk. The \texttt{logit} was then transformed into a probability using the sigmoid function, scaled to achieve an approximate 15% diabetes prevalence. A binary label was assigned based on a threshold, with a small percentage (2%) of true labels randomly flipped to simulate real-world variability or diagnostic errors.
+
+\section{Instrument for Data Collection}
+
+As the data was synthetically generated, there was no physical instrument for data collection in the traditional sense. Instead, the \'instrument\' was the Python-based simulation script itself, leveraging libraries such as NumPy and Pandas. This script served as the computational framework for implementing the statistical models and distributions described in the Data Collection Techniques section. It precisely controlled the generation of each variable, ensuring adherence to the specified parameters, distributions, and inter-variable correlations. The script\'s design allowed for the creation of a large-scale, high-fidelity dataset that served as the primary input for the subsequent machine learning pipeline.
+
+\section{Procedures for Data Collection}
+
+The data collection procedure was entirely computational, involving the execution of the synthetic data generation pipeline. This procedure can be summarized in the following steps:
+
+1.  \textbf{Parameter Definition:} Epidemiological data from Rwandan national surveys (e.g., STEPwise 2012–2013) and broader Sub-Saharan African studies were analyzed to define the statistical parameters (means, standard deviations, correlations, probabilities) for each continuous and categorical variable. For instance, age distribution was modeled as a truncated normal distribution ($\mu=38, \sigma=12$) within the range [15, 75].
+2.  \textbf{Continuous Variable Generation:} Continuous variables (age, BMI, SBP, DBP, glucose) were generated using NumPy\'s \texttt{multivariate\_normal} function, based on the defined mean vector and covariance matrix. The generated values were then clipped to clinically plausible ranges.
+3.  \textbf{Categorical Variable Generation:} Categorical variables (sex, residence, smoking status, alcohol consumption, physical activity, family history of diabetes) were generated using \texttt{np.random.choice} or \texttt{np.select}, incorporating conditional probabilities based on demographic factors like age and sex.
+4.  \textbf{Target Variable Generation:} The \texttt{diabetes\_status} was simulated by calculating a \texttt{logit} score for each individual, which was a linear combination of weighted risk factors. This \texttt{logit} was transformed into a probability using a sigmoid function, and binary labels were assigned based on a prevalence-adjusted threshold. A small amount of noise was introduced to simulate real-world diagnostic variability.
+5.  \textbf{Data Integration:} All simulated continuous and categorical features, along with the generated target variable, were integrated into a single Pandas DataFrame, forming the complete synthetic dataset.
+6.  \textbf{Validation:} Initial checks were performed to ensure the generated data adhered to the specified distributions and correlations, confirming the integrity of the synthetic data generation process.
+
+This systematic procedure ensured that the synthetic dataset was statistically robust and representative of the target population, providing a reliable foundation for the machine learning model development.
+
+\section{Pilot Study}
+
+While a formal pilot study on real-world data was not conducted due to the focus on synthetic data generation, the iterative development and refinement of the simulation parameters and the machine learning pipeline itself served as an analogous \'pilot phase\'. This involved:
+
+1.  \textbf{Initial Parameter Testing:} Small-scale simulations were run with preliminary distribution parameters and correlation values to observe the generated data\'s characteristics and identify any immediate inconsistencies or implausibilities. This allowed for rapid iteration and adjustment of the underlying statistical assumptions.
+2.  \textbf{Exploratory Data Analysis (EDA) on Synthetic Data:} Extensive EDA was performed on early versions of the synthetic dataset. This included visual inspections (histograms, KDE plots, correlation matrices) and statistical summaries to confirm that the generated data exhibited the expected distributions, ranges, and inter-feature relationships. Any deviations from the intended statistical properties led to adjustments in the simulation logic.
+3.  \textbf{Preliminary Model Training and Evaluation:} Simple machine learning models were trained on the initial synthetic datasets to assess whether the data was suitable for predictive modeling and if the simulated relationships were strong enough to yield meaningful predictions. This helped validate the utility of the synthetic data for its intended purpose.
+4.  \textbf{Code Refinement and Validation:} The Python scripts for data generation, preprocessing, and modeling were continuously refined and validated to ensure correctness, efficiency, and reproducibility. This included checks for symmetric positive-definite (SPD) properties of covariance matrices and proper handling of categorical variable encoding.
+
+This iterative process of simulation, analysis, and refinement acted as a rigorous internal validation, ensuring the quality and utility of the synthetic data before proceeding to the comprehensive model development and evaluation phases.
+
+\section{Validity}
+
+The validity of this research, particularly given its reliance on synthetic data, is addressed through several key considerations:
+
+1.  \textbf{Ecological Validity:} The simulation parameters (distributions, means, standard deviations, and correlations) for both continuous and categorical variables were meticulously derived from credible, publicly available epidemiological studies and national health surveys specific to Rwanda and broader Sub-Saharan Africa. This ensures that the synthetic population closely mirrors the demographic and health-related characteristics of the real Rwandan adult population, enhancing the generalizability of the findings to the target context.
+2.  \textbf{Construct Validity:} The selection of risk factors (age, BMI, blood pressure, glucose, smoking, alcohol, physical activity, family history) is based on well-established medical and epidemiological evidence linking these variables to Type 2 Diabetes. The simulated relationships between these constructs reflect known physiological and behavioral patterns, ensuring that the model is built upon valid theoretical underpinnings.
+3.  \textbf{Internal Validity (Simulation Fidelity):} The use of advanced statistical techniques, such as multivariate normal distributions with Cholesky decomposition for continuous variables and conditional probabilities for categorical variables, ensures that the synthetic data accurately preserves the complex interdependencies and marginal distributions of the real-world data. Quantitative metrics like Wasserstein Distance were used to compare the distributions of original and synthetic data, confirming high fidelity. The introduction of controlled noise in the target variable simulation further enhances realism by mimicking diagnostic variability.
+4.  \textbf{External Validity (Transferability):} The transferability testing, particularly the Synthetic to Real and Real to Synthetic transferability tests, provides empirical evidence that models trained on the synthetic data can perform effectively on real data, and vice-versa. This demonstrates the functional equivalence of the synthetic data for machine learning tasks, thereby supporting the external validity of the research findings.
+
+\section{Reliability}
+
+The reliability of this research is primarily ensured through the rigorous and reproducible nature of the synthetic data generation process and the machine learning pipeline. Key aspects contributing to reliability include:
+
+1.  \textbf{Reproducible Data Generation:} The synthetic dataset is generated using a deterministic process based on clearly defined statistical distributions, parameters, and algorithms. The use of fixed random seeds (e.g., \texttt{np.random.seed(42)}) ensures that the exact same dataset can be recreated by anyone following the methodology, thus eliminating variability due to data collection. This computational reproducibility is a cornerstone of reliability in simulation-based studies.
+2.  \textbf{Consistent Data Preprocessing:} The data preparation steps, including categorical feature encoding (e.g., custom encoding for physical activity, Label Encoding for sex and residence) and handling of class imbalance using SMOTE, are systematically applied. These steps are clearly documented and implemented in code, ensuring that the input to the machine learning models is consistently prepared.
+3.  \textbf{Standardized Model Development and Evaluation:} The machine learning models (Logistic Regression, Random Forest, XGBoost) are trained and evaluated using established best practices, including stratified train-test splitting, hyperparameter tuning via GridSearchCV with cross-validation, and evaluation using standard classification metrics (Accuracy, Recall, Precision, F1-Score, ROC-AUC) and visual diagnostic tools (Learning Curves, Confusion Matrices). The consistent application of these methods ensures that model performance assessments are reliable and comparable.
+4.  \textbf{Robustness of Synthetic Data:} The evaluation of synthetic data similarity using visual comparisons (KDE plots) and quantitative metrics (Wasserstein Distance) confirms that the generated data consistently preserves the statistical properties and dependency structures of the original data. This fidelity ensures that models trained on synthetic data are learning robust patterns, not just noise.
+5.  \textbf{Transferability Confirmation:} The bidirectional transferability tests (Synthetic $\rightarrow$ Real and Real $\rightarrow$ Synthetic) provide strong evidence that the relationships learned by the models from the synthetic data are robust and generalize to the real data distribution. This indicates that the synthetic data is a reliable proxy for real-world data in the context of T2D risk prediction.
+
+Collectively, these measures ensure that the research findings are consistent, dependable, and can be replicated, thereby establishing a high degree of reliability for the study.
+
+\section{Method of Data Analysis}
+
+The data analysis in this study follows a comprehensive machine learning pipeline, encompassing exploratory data analysis, model development, rigorous evaluation, and advanced validation techniques. The primary goal is to develop and validate an interpretable machine learning framework for predicting T2D risk.
+
+\subsection{Exploratory Data Analysis (EDA)}
+
+EDA was performed to understand the dataset’s underlying structure, identify patterns, detect anomalies, and verify assumptions. This involved:
+
+\begin{itemize}
+    \item \textbf{Initial Data Inspection:} Displaying the head of the DataFrame, printing DataFrame information (confirming 10,000 non-null entries), and generating descriptive statistics for both continuous and categorical variables. This confirmed that clipping operations were effective and data fell within expected ranges.
+    \item \textbf{Categorical Variable Distributions:} Analyzing percentage distributions for \texttt{sex}, \texttt{residence}, \texttt{smoking}, \texttt{alcohol\_use}, \texttt{physical\_activity}, \texttt{family\_history}, and \texttt{diabetes\_status} using \texttt{value\_counts(normalize=True)}. This confirmed alignment with intended simulation parameters (e.g., 16.41% diabetes prevalence).
+    \item \textbf{Visualizations for Continuous Features:} Generating a heatmap of the correlation matrix for continuous features (\texttt{age}, \texttt{BMI}, \texttt{SBP}, \texttt{DBP}, \texttt{glucose}) using \texttt{seaborn.heatmap} to visualize pairwise correlations. Histograms with Kernel Density Estimates (KDE) were plotted for each continuous feature using \texttt{seaborn.histplot} to confirm bell-shaped distributions consistent with multivariate normal sampling and effective clipping.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_correlation_matrix.png}
+    \caption{Correlation Matrix of Continuous Features. This heatmap visually represents the pairwise correlations between key continuous variables in the simulated dataset, such as age, BMI, SBP, DBP, and glucose. Stronger correlations are indicated by more intense colors, providing insights into the interdependencies among these T2D risk factors.}
+    \label{fig:correlation_matrix}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_continuous_distributions.png}
+    \caption{Distributions of Continuous Features. These histograms with Kernel Density Estimates (KDE) illustrate the individual distributions of continuous variables like age, BMI, SBP, DBP, and glucose in the synthetic dataset. They confirm that the simulated data adheres to the expected bell-shaped distributions and falls within clinically plausible ranges after truncation.}
+    \label{fig:continuous_distributions}
+\end{figure}
+
+    \item \textbf{Visualizations for Categorical Features:} Using \texttt{seaborn.countplot} to display frequency counts for each category within categorical features, providing visual confirmation of simulated proportions and identifying imbalances (e.g., imbalance in \texttt{diabetes\_status}).
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_categorical_counts.png}
+    \caption{Count Plots of Categorical Features. These bar plots show the frequency distribution of each category within the simulated categorical variables, including sex, residence, smoking status, alcohol use, physical activity, family history, and diabetes status. They provide a visual confirmation of the simulated proportions and highlight class imbalances, such as the lower prevalence of diabetes.}
+    \label{fig:categorical_counts}
+\end{figure}
+
+\end{itemize}
+
+Overall, EDA confirmed the successful generation of a realistic synthetic dataset, validated feature distributions and relationships, and provided a solid foundation for subsequent modeling.
+
+\subsection{Model Development}
+
+This phase involved preparing data, selecting appropriate models, training, and optimizing performance.
+
+\subsubsection{Data Preparation}
+
+Data preprocessing ensured suitability for algorithms:
+
+\begin{itemize}
+    \item \textbf{Encoding Categorical Features:} Categorical features (\texttt{sex}, \texttt{residence}, \texttt{physical\_activity}) were converted to numerical representations using Label Encoding. A custom encoding was applied for \texttt{physical\_activity} (Low=0, Moderate=1, High=2) to reflect ordinality.
+    \item \textbf{Splitting the Dataset:} The dataset was split into features (X) and target (y, \texttt{diabetes\_status}). A 80\% training and 20\% testing split was used with \textbf{stratified sampling} (\texttt{stratify=y}) to maintain target class proportion, crucial for imbalanced datasets.
+    \item \textbf{Handling Class Imbalance with SMOTE:} To address significant class imbalance (minority class: diabetes), the \textbf{Synthetic Minority Over-sampling Technique (SMOTE)} was applied to the training data. SMOTE creates synthetic samples of the minority class, balancing the dataset and improving model learning from underrepresented cases.
+\end{itemize}
+
+\subsubsection{Logistic Regression}
+
+Logistic Regression is a fundamental statistical model for binary classification. It models the probability of a binary outcome by fitting data to a logistic function. It calculates a linear combination of input features ($z = \beta_0 + \beta_1 x_1 + \dots + \beta_n x_n$) and transforms it into a probability using the sigmoid function ($P(y=1|x) = \frac{1}{1 + e^{-z}}$). The model learns optimal coefficients by maximizing likelihood, typically via gradient descent. Advantages include computational efficiency, interpretability, and probability output, serving as a strong baseline.
+
+\subsubsection{Random Forest}
+
+Random Forest (RF) is an ensemble learning method constructing multiple decision trees. It uses \textbf{Bootstrap Aggregating (Bagging)} by creating multiple bootstrap samples from the original dataset. For each sample, a decision tree is grown, considering only a random subset of features at each node split to decorrelate trees. Predictions are aggregated by majority vote for classification. RF is highly accurate, robust to overfitting, and handles large datasets, providing feature importance based on impurity reduction.
+
+\subsubsection{XGBoost}
+
+XGBoost (eXtreme Gradient Boosting) is an efficient and scalable gradient boosting implementation. It builds decision trees sequentially, with each new tree correcting errors of previous ones by predicting \textbf{residuals}. It uses a gradient descent approach to minimize the loss function and includes built-in regularization techniques (e.g., \texttt{max\_depth}, \texttt{min\_child\_weight}, \texttt{subsample}, \texttt{colsample\_bytree}, \texttt{reg\_alpha}, \texttt{reg\_lambda}) to prevent overfitting. XGBoost is known for high predictive accuracy, speed, and handling missing values, making it versatile for various machine learning tasks.
+
+\subsubsection{Regularization Techniques}
+
+Regularization prevents overfitting by controlling model complexity. For Random Forest, parameters like \texttt{max\_depth}, \texttt{min\_samples\_split}, \texttt{min\_samples\_leaf}, and \texttt{max\_features} were used. For XGBoost, \texttt{max\_depth}, \texttt{min\_child\_weight}, \texttt{subsample}, \texttt{colsample\_bytree}, \texttt{reg\_alpha} (L1), and \texttt{reg\_lambda} (L2) were employed. Careful tuning of these parameters improves generalization to new data.
+
+\subsubsection{Hyperparameter Tuning}
+
+Hyperparameter tuning finds optimal parameter combinations for best model performance. \textbf{Grid Search with Cross-Validation (\texttt{GridSearchCV})} was used for Logistic Regression, Random Forest, and XGBoost. A parameter grid was defined for each model, and k-fold cross-validation (5-fold) was performed. The combination yielding the best average performance (using \texttt{recall} as the scoring metric due to class imbalance) was selected. This systematic approach ensures robust hyperparameters that generalize well.
+
+\subsection{Model Evaluation}
+
+Rigorous evaluation assessed model performance and suitability for T2D risk prediction using standard classification metrics and visual diagnostic tools.
+
+\subsubsection{Classification Metrics}
+
+Calculated on the unseen test set for each model:
+
+\begin{itemize}
+    \item \textbf{Accuracy:} Proportion of correctly classified instances. While general, it can be misleading in imbalanced datasets.
+    \item \textbf{Recall (Sensitivity):} Proportion of actual positive instances correctly identified (crucial for T2D to identify as many true cases as possible).
+    \item \textbf{Precision:} Proportion of positive predictions that were actually correct (important to minimize false alarms).
+    \item \textbf{F1-Score:} Harmonic mean of Precision and Recall, balancing both concerns, useful in imbalanced classification.
+    \item \textbf{Classification Report:} Comprehensive summary of Precision, Recall, F1-Score, and support for each class, with macro and weighted averages.
+\end{itemize}
+
+\subsubsection{Visual Diagnostic Tools}
+
+Graphical tools provided deeper understanding of model performance:
+
+\begin{itemize}
+    \item \textbf{Learning Curves:} Plot training and validation scores vs. training set size, diagnosing bias and variance issues. Plotted for each model (recall as metric) to observe performance changes with increasing data.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_learning_curve_lr.png}
+    \caption{Learning Curve for Logistic Regression (Recall). This plot illustrates the training and validation recall scores of the Logistic Regression model as a function of the training set size. It helps diagnose issues like bias (underfitting) or variance (overfitting) by showing the convergence or divergence of the scores.}
+    \label{fig:learning_curve_lr}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_learning_curve_rf.png}
+    \caption{Learning Curve for Random Forest (Recall). This plot displays the training and validation recall scores for the Random Forest model across different training set sizes, providing insights into its learning behavior and generalization capabilities.}
+    \label{fig:learning_curve_rf}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_learning_curve_xgb.png}
+    \caption{Learning Curve for XGBoost (Recall). This figure shows the training and validation recall scores for the XGBoost model as the training data size increases, helping to assess model stability and performance consistency.}
+    \label{fig:learning_curve_xgb}
+\end{figure}
+
+    \item \textbf{Receiver Operating Characteristic (ROC) Curve and Area Under the Curve (AUC):} ROC curve plots True Positive Rate (Recall) against False Positive Rate. AUC provides aggregate performance measure across thresholds. Higher AUC indicates better discriminative power.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_roc_auc.png}
+    \caption{Receiver Operating Characteristic (ROC) Curves and AUC. This plot compares the ROC curves for Logistic Regression, Random Forest, and XGBoost models. The Area Under the Curve (AUC) values indicate the overall discriminative power of each model, with higher AUC values representing better performance in distinguishing between diabetic and non-diabetic individuals.}
+    \label{fig:roc_auc}
+\end{figure}
+
+    \item \textbf{Confusion Matrix:} Table describing model performance on test data, visualizing correct and incorrect predictions (True Positives, True Negatives, False Positives, False Negatives). A \texttt{ConfusionMatrixDisplay} visually represented the matrix for each model.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_confusion_matrix_lr.png}
+    \caption{Confusion Matrix for Logistic Regression. This matrix visualizes the performance of the Logistic Regression model on the test set, showing the counts and percentages of True Positives, True Negatives, False Positives, and False Negatives. It provides a clear breakdown of correct and incorrect classifications.}
+    \label{fig:confusion_matrix_lr}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_confusion_matrix_rf.png}
+    \caption{Confusion Matrix for Random Forest. This confusion matrix illustrates the classification performance of the Random Forest model, detailing the number of correctly and incorrectly predicted instances for both positive and negative classes.}
+    \label{fig:confusion_matrix_rf}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_confusion_matrix_xgb.png}
+    \caption{Confusion Matrix for XGBoost. This matrix provides a visual summary of the XGBoost model\'s classification accuracy, showing the distribution of predictions against actual outcomes for the test dataset.}
+    \label{fig:confusion_matrix_xgb}
+\end{figure}
+
+\end{itemize}
+
+These methods collectively provided a comprehensive assessment of each model’s predictive capabilities.
+
+\subsection{Feature Importance Analysis}
+
+Feature importance analysis unravels the \textquotesingle black box\textquotesingle nature of complex models, providing insights into which features are most influential. SHAP (SHapley Additive exPlanations) was employed for robust and interpretable analysis.
+
+\subsubsection{SHAP (SHapley Additive exPlanations)}
+
+SHAP is a game theory-based approach explaining model output by connecting optimal credit allocation with local explanations using Shapley values. Features are treated as \textquotesingle players\textquotesingle, and the \textquotesingle payout\textquotesingle is the model’s prediction. SHAP values represent each feature’s contribution to a prediction, ensuring the sum of SHAP values equals the difference between the prediction and the base value (average prediction).
+
+\subsubsection{Implementation and Visualization}
+
+The \texttt{shap} library in Python was used for the best-performing model (e.g., tuned XGBoost). This involved:
+
+\begin{itemize}
+    \item \textbf{Creating an Explainer:} A \texttt{shap.Explainer} object (specifically \texttt{shap.TreeExplainer} for tree-based models) was created for the trained model.
+    \item \textbf{Calculating SHAP Values:} SHAP values were computed for all instances in the test set, resulting in a matrix where each value corresponds to a feature’s contribution.
+    \item \textbf{Visualizing Feature Importance:}
+    \begin{itemize}
+        \item \textbf{Global Feature Importance (Bar Plot):} \texttt{shap.summary\_plot(shap\_values, X\_test, plot\_type=\textquotesingle bar\textquotesingle)} showed the mean absolute SHAP value for each feature, indicating overall impact.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_shap_bar_plot.png}
+    \caption{Global Feature Importance (SHAP Bar Plot). This bar plot displays the mean absolute SHAP value for each feature, providing a global measure of feature importance. Features with larger SHAP values have a greater average impact on the model\'s predictions.}
+    \label{fig:shap_bar_plot}
+\end{figure}
+
+        \item \textbf{Detailed Summary Plot (Violin-style):} \texttt{shap.summary\_plot(shap\_values, X\_test)} combined importance with effects, showing how feature values affect predictions (e.g., high glucose values increasing diabetes risk).
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_shap_summary_plot.png}
+    \caption{Detailed SHAP Summary Plot. This plot combines feature importance with feature effects. Each point represents a Shapley value for a feature and an instance. The color indicates the feature value (e.g., red for high, blue for low), revealing how different feature values influence the prediction of diabetes risk.}
+    \label{fig:shap_summary_plot}
+\end{figure}
+
+    \end{itemize}
+\end{itemize}
+
+SHAP moved beyond simple rankings to a nuanced, interpretable analysis of individual feature contributions, providing valuable insights for clinicians and public health practitioners.
+
+\subsection{Copula-based Synthetic Data Generation}
+
+Synthetic data generation offers a powerful alternative when real-world data is scarce or sensitive. Copulas play a crucial role in preserving dependency structures.
+
+\subsubsection{Introduction to Copulas}
+
+\textbf{Copulas} are mathematical functions describing dependence between random variables, independent of their marginal distributions. Sklar’s Theorem states that any multivariate cumulative distribution function (CDF) can be decomposed into its marginal CDFs and a copula function that links them. This flexibility allows constructing multivariate distributions by combining arbitrary marginals with a chosen dependence structure. Copulas are valuable for capturing complex, non-linear dependencies missed by traditional methods.
+
+\subsubsection{Gaussian Multivariate Copula}
+
+The \textbf{Gaussian Multivariate Copula} is widely used for its simplicity and interpretability, effective for approximately elliptical or Gaussian-like dependence structures. It works by transforming original variables to uniform margins using ECDF, then to standard normal variables using inverse normal transformation. A correlation matrix is estimated from these transformed variables. New synthetic data is generated by drawing samples from a multivariate normal distribution with zero mean and the estimated correlation matrix, then transforming them back. In this study, \texttt{copulas.multivariate.GaussianMultivariate()} was fitted to features (excluding target) to learn joint distribution and dependence structure, then used to sample a synthetic dataset of the same size, preserving complex relationships.
+
+\subsubsection{Evaluation of Synthetic Data Similarity}
+
+To ascertain quality and fidelity, statistical properties of synthetic data were compared with original data:
+
+\begin{itemize}
+    \item \textbf{Visual Comparison of Distributions:} Kernel Density Estimate (KDE) plots (\texttt{seaborn.kdeplot}) visually compared individual continuous feature distributions between original and synthetic datasets. High overlap indicated successful replication of marginal distributions.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_kde_comparison.png}
+    \caption{KDE Plots: Original vs. Synthetic Data Distributions. These plots compare the Kernel Density Estimates of continuous features (e.g., age, BMI, glucose) between the original and synthetically generated datasets. A high degree of overlap signifies that the synthetic data accurately replicates the marginal distributions of the real data.}
+    \label{fig:kde_comparison}
+\end{figure}
+
+    \item \textbf{Wasserstein Distance (Earth Mover’s Distance):} A quantitative metric measuring dissimilarity between continuous feature distributions. A smaller Wasserstein distance indicates greater similarity. Calculated distances (e.g., Age: 0.1506, BMI: 0.0424, SBP: 0.1412, DBP: 0.2634, Glucose: 0.2016) indicated good preservation of marginal distributions.
+\end{itemize}
+
+This evaluation ensured the synthetic data was a reliable proxy for real data.
+
+\subsection{Transferability Testing}
+
+Transferability testing validates synthetic data utility, assessing if a model trained on synthetic data performs effectively on real data, and vice-versa. This provides empirical evidence of synthetic data’s fidelity in preserving complex relationships for machine learning tasks. XGBoost was used for evaluation.
+
+\subsubsection{Synthetic to Real Transferability}
+
+This evaluates generalization from synthetic training to real-world application:
+
+\begin{itemize}
+    \item \textbf{Training on Synthetic Data:} XGBoost, with optimized hyperparameters, was trained on the synthetic dataset (all features and \texttt{diabetes\_status}).
+    \item \textbf{Prediction on Real Data:} The trained model predicted on the original (simulated) test set (\texttt{X\_test\_original}, \texttt{y\_test\_original}).
+    \item \textbf{Evaluation:} Performance was evaluated using comprehensive metrics (Accuracy, Recall, Precision, F1-Score, Classification Report, ROC-AUC, Confusion Matrix). High performance indicated successful capture of underlying patterns.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_transfer_syn_to_real_cm.png}
+    \caption{Confusion Matrix: XGBoost Trained on Synthetic Data and Tested on Real Data. This matrix shows the performance of the XGBoost model when trained exclusively on the synthetic dataset and then evaluated on the original (real) test set. It provides insights into the model\'s ability to generalize from synthetic to real-world data.}
+    \label{fig:transfer_syn_to_real_cm}
+\end{figure}
+
+\end{itemize}
+
+Categorical features were consistently re-mapped and encoded to ensure compatibility.
+
+\subsubsection{Real to Synthetic Transferability}
+
+This assesses if synthetic data is sufficiently representative for prediction by a model trained on real data:
+
+\begin{itemize}
+    \item \textbf{Training on Real Data:} XGBoost was trained on the original (simulated) training set (\texttt{X\_train\_original}, \texttt{y\_train\_original}).
+    \item \textbf{Prediction on Synthetic Data:} The trained model predicted on a test set from synthetic data (\texttt{X\_test\_synthetic}, \texttt{y\_test\_synthetic}).
+    \item \textbf{Evaluation:} Performance was evaluated using the same metrics. Strong performance suggested synthetic data is a good representation of real data.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_transfer_real_to_syn_cm.png}
+    \caption{Confusion Matrix: XGBoost Trained on Real Data and Tested on Synthetic Data. This matrix illustrates the performance of the XGBoost model when trained on the original (real) dataset and then evaluated on the synthetic test set, demonstrating the representativeness of the synthetic data.}
+    \label{fig:transfer_real_to_syn_cm}
+\end{figure}
+
+\end{itemize}
+
+These tests robustly validated the copula-based synthetic data generation, demonstrating its capacity to produce statistically and functionally equivalent data for model development and deployment.
+
+\subsection{Calibration}
+
+Model calibration ensures predicted probabilities reflect true probabilities. In medical risk prediction, calibration is crucial for trustworthy estimates, essential for clinical decision-making, patient counseling, and resource allocation. A well-calibrated model provides reliable probability estimates, preventing over- or under-estimation of risk.
+
+\subsubsection{Bayesian Calibration with Uncertainty Propagation}
+
+While the initial script did not explicitly detail a calibration step, a comprehensive machine learning pipeline for risk prediction typically includes it. This study incorporated a Bayesian calibration approach using PyMC, which allows for quantifying uncertainty in the calibrated probabilities. The process involved:
+
+1.  \textbf{Obtaining Raw Model Scores:} Raw decision function scores (logits) were extracted from the trained XGBoost model on the test set.
+2.  \textbf{Bayesian Model Definition:} A Bayesian logistic regression model was defined using PyMC, where the raw scores were used as predictors for the true labels. Priors were set for the intercept and slope parameters (A and B).
+3.  \textbf{Sampling Posterior:} Markov Chain Monte Carlo (MCMC) sampling was performed to obtain posterior distributions for the calibration parameters (A and B).
+4.  \textbf{Uncertainty Propagation:} Full Bayesian prediction was applied to propagate parameter uncertainty, generating a distribution of calibrated probabilities for each prediction, providing mean, standard deviation, and quantiles.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_bayesian_calibration_posterior.png}
+    \caption{Posterior Distributions of Bayesian Calibration Parameters. This plot shows the posterior distributions for the intercept (B) and slope (A) parameters of the Bayesian calibration model. These distributions quantify the uncertainty in the calibration process, providing a more robust estimate of the true probabilities.}
+    \label{fig:bayesian_calibration_posterior}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_bayesian_calibration_curve.png}
+    \caption{Calibration Curve with Uncertainty Bands. This reliability diagram plots the mean predicted probability against the fraction of positives, showing how well the Bayesian calibrated model\'s predictions align with observed outcomes. The shaded regions represent uncertainty bands, providing a measure of confidence in the calibration.}
+    \label{fig:bayesian_calibration_curve}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_bayesian_prediction_uncertainty.png}
+    \caption{Prediction Uncertainty for Calibrated Probabilities. This plot illustrates the uncertainty (standard deviation) associated with the Bayesian calibrated predictions for a subset of samples. It highlights instances where the model\'s probability estimates are less certain, which can be valuable for clinical decision-making.}
+    \label{fig:bayesian_prediction_uncertainty}
+\end{figure}
+\section{Formulas for Calibration and Prevalence Correction}
+
+This section provides the mathematical formulations for the Bayesian calibration and prevalence correction methods employed in this study.
+
+\subsection{Bayesian Calibration}
+
+Bayesian calibration aims to adjust the raw predicted probabilities from a machine learning model to better reflect the true probabilities, while also quantifying the uncertainty in these calibrated estimates. This is typically achieved by fitting a probabilistic model (e.g., a logistic regression) to the raw model scores and the true labels. The relationship between the raw model score (logit) and the true probability can be modeled using a sigmoid function, often referred to as Platt scaling or isotonic regression in a frequentist context. In a Bayesian framework, this relationship is expressed probabilistically.
+
+Let $s_i$ be the raw decision function score (logit) for an instance $i$ from the trained model, and $y_i \in \{0, 1\}$ be the true binary label. The calibrated probability $P_{\text{cal}}(y_i=1|s_i)$ is given by:
+
+\[
+P_{\text{cal}}(y_i=1|s_i) = \frac{1}{1 + e^{-(A \cdot s_i + B)}}
+\]
+
+Where $A$ is the slope parameter and $B$ is the intercept parameter. In the Bayesian approach, instead of point estimates, we infer the posterior distributions of $A$ and $B$ given the data. This allows for the propagation of uncertainty to the calibrated probabilities. The process involves:
+
+\begin{itemize}
+    \item \textbf{Prior Specification:} Defining prior distributions for $A$ and $B$ (e.g., weakly informative normal priors).
+    \item \textbf{Likelihood Function:} The likelihood of observing the true labels $y_i$ given the raw scores $s_i$ and the parameters $A, B$ is a Bernoulli distribution with probability $P_{\text{cal}}(y_i=1|s_i)$.
+    \item \textbf{Posterior Inference:} Using Markov Chain Monte Carlo (MCMC) methods (e.g., NUTS sampler in PyMC) to sample from the joint posterior distribution $P(A, B | \{s_i, y_i\})$.
+    \item \textbf{Uncertainty Quantification:} The sampled posterior distributions of $A$ and $B$ are then used to generate a distribution of calibrated probabilities for each instance, providing a mean and credible intervals for the calibrated probability.
+\end{itemize}
+
+\subsection{Prevalence Correction}
+
+Prevalence correction is essential when the prevalence of the target condition in the deployment setting (DeployPrev) differs from the prevalence in the training data (TrainPrev). This adjustment ensures that the model's predicted probabilities are accurate for the specific population where the model will be applied. The formula for prevalence correction is derived from Bayes' theorem and adjusts the calibrated probability $P_{\text{cal}}$:
+
+\[
+P_{\text{corrected}} = \frac{P_{\text{cal}} \cdot \text{DeployPrev}}{P_{\text{cal}} \cdot \text{DeployPrev} + (1 - P_{\text{cal}}) \cdot (1 - \text{DeployPrev}) \cdot \frac{1 - \text{TrainPrev}}{\text{TrainPrev}}}
+\]
+
+Where:
+\begin{itemize}
+    \item $P_{\text{corrected}}$: The final probability adjusted for the deployment prevalence.
+    \item $P_{\text{cal}}$: The calibrated probability obtained from the Bayesian calibration step.
+    \item $\text{DeployPrev}$: The prevalence of the condition in the target deployment population.
+    \item $\text{TrainPrev}$: The prevalence of the condition in the training dataset.
+\end{itemize}
+
+In a Bayesian context, the uncertainty from the calibrated probabilities ($P_{\text{cal}}$) is propagated through this formula, resulting in a distribution of $P_{\text{corrected}}$ for each instance, thus providing uncertainty estimates for the prevalence-corrected probabilities as well.
+
+Prevalence correction adjusts calibrated probabilities to match a target deployment prevalence, which is often different from the training prevalence. This is critical for real-world application where disease prevalence may vary. The formula used for prevalence correction is:
+
+\[
+P_{\text{corrected}} = \frac{P_{\text{cal}} \cdot \text{DeployPrev}}{P_{\text{cal}} \cdot \text{DeployPrev} + (1 - P_{\text{cal}}) \cdot (1 - \text{DeployPrev}) \cdot \frac{1 - \text{TrainPrev}}{\text{TrainPrev}}}
+\]
+
+Where $P_{\text{cal}}$ is the calibrated probability, DeployPrev is the deployment prevalence, and TrainPrev is the training prevalence. A Bayesian approach was also used for prevalence correction, propagating uncertainty from the calibration step. This ensures that the model provides accurate probability estimates tailored to the specific prevalence of the target population, even if it differs from the training data.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_prevalence_correction_dist.png}
+    \caption{Probability Distribution: Before vs. After Prevalence Correction. This histogram compares the distribution of predicted probabilities before and after applying prevalence correction. It visually demonstrates how the correction shifts the probability estimates to align with the target deployment prevalence.}
+    \label{fig:prevalence_correction_dist}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_prevalence_correction_transformation.png}
+    \caption{Prevalence Correction Transformation. This scatter plot illustrates the transformation of calibrated probabilities to prevalence-corrected probabilities. It shows how individual probability estimates are adjusted based on the difference between training and deployment prevalences.}
+    \label{fig:prevalence_correction_transformation}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_prevalence_corrected_uncertainty.png}
+    \caption{Bayesian Uncertainty in Prevalence-Corrected Predictions. This plot displays the uncertainty (standard deviation) associated with the prevalence-corrected probability predictions, providing a comprehensive view of the model\'s confidence in its estimates after adjusting for deployment context.}
+    \label{fig:prevalence_corrected_uncertainty}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_roc_pr_curves_comparison.png}
+    \caption{ROC and Precision-Recall Curves Comparison. This figure presents a comparison of ROC and Precision-Recall curves for calibrated, prevalence-corrected, and Bayesian-corrected probabilities. It allows for assessing the impact of calibration and prevalence correction on the model\'s discriminative and predictive performance.}
+    \label{fig:roc_pr_curves_comparison}
+\end{figure}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{placeholder_threshold_analysis.png}
+    \caption{Threshold Analysis for Deployment. This plot shows how various performance metrics (Precision, Recall, F1-Score) change across different probability thresholds. It helps in selecting an optimal threshold for binary classification that balances different performance objectives for real-world deployment.}
+    \label{fig:threshold_analysis}
+\end{figure}
+
+\section{Measurements of the Variables}
+
+All variables, both continuous and categorical, were measured or simulated based on established definitions and epidemiological data. Continuous variables (Age, BMI, SBP, DBP, Glucose) were treated as numerical values, with their distributions and ranges carefully defined based on Rwandan health surveys and clinical plausibility. Categorical variables (Sex, Residence, Smoking Status, Alcohol Consumption, Physical Activity, Family History of Diabetes) were assigned discrete categories with specific probabilities or conditional probabilities. For machine learning, these categorical variables were converted into numerical representations using Label Encoding, with a custom ordinal mapping for physical activity. The target variable, diabetes status, was a binary outcome (0 for non-diabetic, 1 for diabetic), derived from the simulated risk factors and a prevalence-adjusted threshold.
+
+\section{Model Specification}
+
+The machine learning framework employs three distinct classification models, each with specific architectural and parameter considerations:
+
+\begin{itemize}
+    \item \textbf{Logistic Regression:} A linear model using a sigmoid function for binary classification. Tuned hyperparameters included the regularization parameter \texttt{C} and the solver (e.g., \texttt{liblinear}, \texttt{lbfgs}).
+    \item \textbf{Random Forest:} An ensemble of decision trees. Key hyperparameters tuned included \texttt{n\_estimators} (number of trees), \texttt{max\_depth}, and \texttt{min\_samples\_split}.
+    \item \textbf{XGBoost:} A gradient boosting framework. Tuned hyperparameters included \texttt{n\_estimators}, \texttt{learning\_rate}, and \texttt{max\_depth}. Regularization parameters like \texttt{reg\_alpha} and \texttt{reg\_lambda} were also considered.
+\end{itemize}
+
+All models were trained on SMOTE-resampled training data to address class imbalance. The final deployment model was a Bayesian-calibrated XGBoost model, optimized for a target recall of 91% at a 5% deployment prevalence, with a specific threshold of 0.040632. This model specification ensures high sensitivity for medical screening while maintaining a manageable false positive rate.
+
+\section{A-Priori Expectation}
+
+Based on existing epidemiological knowledge and the design of the synthetic data generation, several a-priori expectations were held regarding the model outcomes:
+
+\begin{itemize}
+    \item \textbf{Feature Importance:} It was expected that glucose levels, BMI, age, and family history of diabetes would be among the most influential features in predicting T2D risk, reflecting their well-established roles as primary risk factors. SBP and DBP were also expected to be significant, given their comorbidity with T2D.
+    \item \textbf{Model Performance:} Tree-based ensemble models like Random Forest and XGBoost were expected to outperform Logistic Regression due to their ability to capture complex, non-linear relationships and interactions between features. High recall was prioritized for the T2D prediction task to minimize false negatives (missed cases), even if it meant a slight trade-off in precision.
+    \item \textbf{Synthetic Data Fidelity:} The synthetic data was expected to closely mirror the statistical properties and inter-variable correlations of real epidemiological data, as validated by metrics like Wasserstein Distance and visual comparisons of distributions. This fidelity was crucial for ensuring the generalizability of models trained on this data.
+    \item \textbf{Calibration and Prevalence Correction:} It was anticipated that raw model probabilities would require calibration to reflect true probabilities, especially when deploying in environments with different disease prevalences. The prevalence correction mechanism was expected to effectively adjust the model\'s output for varying real-world prevalence rates, making the model robust to deployment context changes.
+    \item \textbf{Transferability:} Models trained on synthetic data were expected to perform comparably when tested on real data, and vice-versa, confirming the utility of synthetic data for model development and validation in resource-constrained settings.
+\end{itemize}
+
+These expectations guided the model development and evaluation process, providing a framework for interpreting the results and ensuring the clinical relevance of the developed framework.
+
+\section{Ethical Considerations}
+
+This research, while relying on synthetic data, adheres to several ethical principles:
+
+1.  \textbf{Data Privacy and Security:} By exclusively using synthetically generated data, the study completely bypasses the need to access, store, or process sensitive real patient health information. This inherently eliminates risks associated with data breaches, re-identification, and privacy violations, ensuring the highest level of patient data protection.
+2.  \textbf{Bias Mitigation:} While the synthetic data generation aims to reflect real-world demographic and epidemiological patterns, care was taken to ensure that the underlying distributions and correlations used for simulation do not inadvertently amplify existing societal biases. The transparency of the simulation parameters allows for scrutiny and adjustment to minimize the perpetuation of biases in the generated data and, consequently, in the trained models.
+3.  \textbf{Responsible AI Development:} The emphasis on model interpretability through techniques like SHAP values is an ethical imperative in healthcare AI. Understanding \textit{why} a model makes a prediction is crucial for clinical acceptance, trust, and for identifying potential biases or errors. This interpretability allows for responsible deployment and continuous monitoring.
+4.  \textbf{Transparency and Reproducibility:} The entire methodology, including data simulation parameters, model architectures, and evaluation procedures, is meticulously documented and designed for reproducibility. This transparency allows for independent verification of the research findings and promotes trust in the developed framework.
+5.  \textbf{Potential for Public Health Benefit:} The overarching ethical consideration is the potential for this interpretable machine learning framework to contribute positively to public health in Rwanda. By providing a tool for early T2D risk prediction, the research aims to facilitate timely interventions, improve patient outcomes, and optimize resource allocation in a resource-constrained setting, ultimately contributing to better health equity.
+
+This research operates under the premise that synthetic data, when rigorously validated for fidelity and transferability, can serve as an ethical and effective alternative for developing and testing AI solutions in sensitive domains like healthcare, particularly where real data access is challenging.
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ action }} Main Activity - {{ project.title }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- Breadcrumb Navigation -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.title }}</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'main_activity_list' project.id %}">Main Activities</a></li>
+            {% if main_activity %}
+                <li class="breadcrumb-item"><a href="{% url 'main_activity_detail' project.id main_activity.id %}">{{ main_activity.title }}</a></li>
+            {% endif %}
+            <li class="breadcrumb-item active" aria-current="page">{{ action }}</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0">{{ action }} Main Activity</h4>
+                </div>
+                <div class="card-body">
+                    {% if messages %}
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        
+                        <!-- Basic Information -->
+                        <div class="row">
+                            <div class="col-md-12 mb-3">
+                                <label for="{{ form.title.id_for_label }}" class="form-label">Title *</label>
+                                {{ form.title }}
+                                {% if form.title.errors %}
+                                    <div class="text-danger">{{ form.title.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12 mb-3">
+                                <label for="{{ form.description.id_for_label }}" class="form-label">Description</label>
+                                {{ form.description }}
+                                {% if form.description.errors %}
+                                    <div class="text-danger">{{ form.description.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.status.id_for_label }}" class="form-label">Status</label>
+                                {{ form.status }}
+                                {% if form.status.errors %}
+                                    <div class="text-danger">{{ form.status.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.priority.id_for_label }}" class="form-label">Priority</label>
+                                {{ form.priority }}
+                                {% if form.priority.errors %}
+                                    <div class="text-danger">{{ form.priority.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <!-- Update the assignees section to show different text for collaborators -->
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="bi bi-people"></i> Assignees <span class="text-danger">*</span>
+                            </label>
+                            <div class="form-text mb-3">
+                                {% if user.is_collaborator %}
+                                    Select one or more team members to assign this activity to.
+                                {% else %}
+                                    Select one or more users from the division (including admin).
+                                {% endif %}
+                            </div>
+
+                        <!-- Quick Action Buttons -->
+                        <div class="mb-3">
+                            <button type="button" id="selectAllAssigneesBtn" class="btn btn-sm btn-outline-primary me-2">
+                                <i class="bi bi-check-all"></i> Select All
+                            </button>
+                            <button type="button" id="clearAllAssigneesBtn" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-x-square"></i> Clear All
+                            </button>
+                        </div>
+
+                        <!-- Assignees Grid with Role-based Labels -->
+                            <div class="border rounded p-3" style="max-height: 300px; overflow-y: auto;">
+                                <div class="row">
+                                    {% for choice in form.assignees %}
+                                    <div class="col-md-6 col-lg-4 mb-2">
+                                        <div class="form-check">
+                                            {{ choice.tag }}
+                                            <label class="form-check-label d-flex align-items-center" for="{{ choice.id_for_label }}">
+                                                <div class="user-avatar me-2">
+                                                    {{ choice.choice_label.0|upper }}
+                                                </div>
+                                                <div>
+                                                    <div class="fw-medium">{{ choice.choice_label }}</div>
+                                                    <small class="text-muted">
+                                                        {% if user.is_collaborator %}
+                                                            Team Member
+                                                        {% else %}
+                                                            Division Member
+                                                        {% endif %}
+                                                    </small>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Selected Count Display -->
+                        <div class="mt-2">
+                            <small class="text-muted">
+                                <span id="selectedAssigneesCount">0</span> member(s) selected
+                            </small>
+                        </div>
+
+                        {% if form.assignees.errors %}
+                            <div class="text-danger small mt-1">{{ form.assignees.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+
+                        <!-- Timeline -->
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.start_date.id_for_label }}" class="form-label">Start Date</label>
+                                {{ form.start_date }}
+                                {% if form.start_date.errors %}
+                                    <div class="text-danger">{{ form.start_date.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.end_date.id_for_label }}" class="form-label">End Date</label>
+                                {{ form.end_date }}
+                                {% if form.end_date.errors %}
+                                    <div class="text-danger">{{ form.end_date.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- File Upload -->
+                        <div class="card mt-4">
+                            <div class="card-header">
+                                <h6 class="mb-0">Upload Description File (Optional)</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-12 mb-3">
+                                        <label for="{{ file_form.file.id_for_label }}" class="form-label">File</label>
+                                        {{ file_form.file }}
+                                        {% if file_form.file.errors %}
+                                            <div class="text-danger">{{ file_form.file.errors }}</div>
+                                        {% endif %}
+                                        <div class="form-text">Supported formats: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, PNG, JPG, JPEG, GIF, ZIP, RAR</div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12 mb-3">
+                                        <label for="{{ file_form.description.id_for_label }}" class="form-label">File Description</label>
+                                        {{ file_form.description }}
+                                        {% if file_form.description.errors %}
+                                            <div class="text-danger">{{ file_form.description.errors }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Form Actions -->
+                        <div class="d-flex justify-content-between mt-4">
+                            <a href="{% if main_activity %}{% url 'main_activity_detail' project.id main_activity.id %}{% else %}{% url 'main_activity_list' project.id %}{% endif %}" 
+                               class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Cancel
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle"></i> {{ action }} Main Activity
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_css %}
+<style>
+.user-avatar {
+    background: #4f46e5;
+    color: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 0.8rem;
+}
+.form-check-input:checked + .form-check-label .user-avatar {
+    background: #22c55e;
+}
+.form-check {
+    padding: 0.5rem;
+    border-radius: 8px;
+    transition: background-color 0.2s;
+}
+.form-check:hover {
+    background-color: rgba(79, 70, 229, 0.1);
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const assigneeCheckboxes = document.querySelectorAll('input[name="assignees"]');
+    const selectedAssigneesCount = document.getElementById('selectedAssigneesCount');
+    const selectAllAssigneesBtn = document.getElementById('selectAllAssigneesBtn');
+    const clearAllAssigneesBtn = document.getElementById('clearAllAssigneesBtn');
+
+    function updateAssigneesCount() {
+        const checkedCount = document.querySelectorAll('input[name="assignees"]:checked').length;
+        selectedAssigneesCount.textContent = checkedCount;
+        if (checkedCount === assigneeCheckboxes.length && assigneeCheckboxes.length > 0) {
+            selectAllAssigneesBtn.textContent = '✓ All Selected';
+            selectAllAssigneesBtn.classList.add('btn-success');
+            selectAllAssigneesBtn.classList.remove('btn-outline-primary');
+        } else {
+            selectAllAssigneesBtn.innerHTML = '<i class="bi bi-check-all"></i> Select All';
+            selectAllAssigneesBtn.classList.remove('btn-success');
+            selectAllAssigneesBtn.classList.add('btn-outline-primary');
+        }
+    }
+
+    if (selectAllAssigneesBtn) {
+        selectAllAssigneesBtn.addEventListener('click', function() {
+            const allSelected = document.querySelectorAll('input[name="assignees"]:checked').length === assigneeCheckboxes.length;
+            assigneeCheckboxes.forEach(checkbox => {
+                checkbox.checked = !allSelected;
+            });
+            updateAssigneesCount();
+        });
+    }
+
+    if (clearAllAssigneesBtn) {
+        clearAllAssigneesBtn.addEventListener('click', function() {
+            assigneeCheckboxes.forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            updateAssigneesCount();
+        });
+    }
+
+    assigneeCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', updateAssigneesCount);
+    });
+
+    updateAssigneesCount();
+});
+</script>
+{% endblock %}

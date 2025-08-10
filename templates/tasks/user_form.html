@@ -1,0 +1,515 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit User - Task Manager{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="bi bi-person-gear"></i>
+                    Edit User: {{ user_to_edit.get_full_name|default:user_to_edit.username }}
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.first_name.id_for_label }}" class="form-label">
+                                    <i class="bi bi-person"></i> First Name *
+                                </label>
+                                {{ form.first_name }}
+                                {% if form.first_name.errors %}
+                                    <div class="text-danger small mt-1">{{ form.first_name.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.last_name.id_for_label }}" class="form-label">
+                                    <i class="bi bi-person"></i> Last Name *
+                                </label>
+                                {{ form.last_name }}
+                                {% if form.last_name.errors %}
+                                    <div class="text-danger small mt-1">{{ form.last_name.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.username.id_for_label }}" class="form-label">
+                                    <i class="bi bi-at"></i> Username *
+                                </label>
+                                {{ form.username }}
+                                {% if form.username.errors %}
+                                    <div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>
+                                {% endif %}
+                                <div class="form-text">Username cannot be changed after creation.</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.email.id_for_label }}" class="form-label">
+                                    <i class="bi bi-envelope"></i> Email Address *
+                                </label>
+                                {{ form.email }}
+                                {% if form.email.errors %}
+                                    <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+<!-- Organization field -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="mb-3">
+            <label for="{{ form.organization.id_for_label }}" class="form-label">
+                <i class="bi bi-building"></i> Organization
+            </label>
+            <input type="text" 
+                   name="organization" 
+                   id="{{ form.organization.id_for_label }}" 
+                   class="form-control {% if form.organization.errors %}is-invalid{% endif %}"
+                   value="{{ user_to_edit.organization|default:'' }}"
+                   placeholder="Enter organization name">
+            {% if form.organization.errors %}
+                <div class="text-danger small mt-1">{{ form.organization.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text">
+                <small>Optional: Enter organization name if applicable</small>
+            </div>
+        </div>
+    </div>
+</div>
+                    <div class="row">
+                        <!-- Update the division section to be role-aware -->
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.division.id_for_label }}" class="form-label">
+                                    <i class="bi bi-building"></i> Division
+                                </label>
+                                {{ form.division }}
+                                {% if form.division.errors %}
+                                    <div class="text-danger small mt-1">{{ form.division.errors.0 }}</div>
+                                {% endif %}
+                                <div class="form-text division-help">
+                                    <small>Division is required for internal users only.</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.role.id_for_label }}" class="form-label">
+                                    <i class="bi bi-shield"></i> Role *
+                                </label>
+                                {{ form.role }}
+                                {% if form.role.errors %}
+                                    <div class="text-danger small mt-1">{{ form.role.errors.0 }}</div>
+                                {% endif %}
+                            <div class="form-text">
+                                <small>
+                                    <strong>User:</strong> Can manage own tasks (requires division)<br>
+                                    <strong>Admin:</strong> Can manage division users and tasks<br>
+                                    {% if is_super_admin %}
+                                    <strong>Super Admin:</strong> Can manage all users and tasks<br>
+                                    {% endif %}
+                                    <strong>Project Collaborator:</strong> Can manage assigned projects (no division)<br>
+                                    <strong>Collaborator Team Member:</strong> External team member (no division)
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            {{ form.is_active }}
+                            <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                <i class="bi bi-check-circle"></i> Active User
+                            </label>
+                            <div class="form-text">Inactive users cannot log in to the system.</div>
+                        </div>
+                    </div>
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="d-flex justify-content-between align-items-center mt-4">
+                        <a href="{% url 'user_management' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Back to Users
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Update User
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- User Information Card (kept for reference, no task stats) -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-info-circle"></i> User Information
+                </h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <tr>
+                        <td><strong>User ID:</strong></td>
+                        <td>{{ user_to_edit.id }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Organization:</strong></td>
+                        <td>
+                            {% if user_to_edit.organization %}
+                                {{ user_to_edit.organization }}
+                            {% else %}
+                                <span class="text-muted">Not specified</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Date Joined:</strong></td>
+                        <td>{{ user_to_edit.date_joined|date:"M d, Y H:i" }}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Last Login:</strong></td>
+                        <td>
+                            {% if user_to_edit.last_login %}
+                                {{ user_to_edit.last_login|date:"M d, Y H:i" }}
+                            {% else %}
+                                <span class="text-muted">Never</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>Account Status:</strong></td>
+                        <td>
+                            {% if user_to_edit.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-danger">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+// Form validation
+document.querySelector('form').addEventListener('submit', function(e) {
+    const firstName = document.getElementById('{{ form.first_name.id_for_label }}').value.trim();
+    const lastName = document.getElementById('{{ form.last_name.id_for_label }}').value.trim();
+    const username = document.getElementById('{{ form.username.id_for_label }}').value.trim();
+    const email = document.getElementById('{{ form.email.id_for_label }}').value.trim();
+    const division = document.getElementById('{{ form.division.id_for_label }}').value;
+    const role = document.getElementById('{{ form.role.id_for_label }}').value;
+    
+    // Required fields validation
+    if (!firstName || !lastName) {
+        e.preventDefault();
+        showError('Please enter both first and last name.');
+        return;
+    }
+    
+    if (!username) {
+        e.preventDefault();
+        showError('Please enter a username.');
+        return;
+    }
+    
+    if (!email) {
+        e.preventDefault();
+        showError('Please enter an email address.');
+        return;
+    }
+    
+    // Division validation based on role
+    if (!division && role === 'user') {
+        e.preventDefault();
+        showError('Division is required for internal users.');
+        return;
+    }
+
+    // Division should be empty for collaborators
+    if (division && (role === 'collaborator' || role === 'collab_user')) {
+        e.preventDefault();
+        showError('External collaborators should not have a division assigned.');
+        return;
+    }
+    
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        e.preventDefault();
+        showError('Please enter a valid email address.');
+        return;
+    }
+
+    // Username validation
+    const usernameRegex = /^[a-zA-Z0-9_]{3,}$/;
+    if (!usernameRegex.test(username)) {
+        e.preventDefault();
+        showError('Username must be at least 3 characters long and contain only letters, numbers, and underscores.');
+        return;
+    }
+
+    // Role-specific validations
+    if (role === 'admin' && !division) {
+        e.preventDefault();
+        showError('Admin users must be assigned to a division.');
+        return;
+    }
+
+    // Check active status for admin roles
+    const isActive = document.getElementById('{{ form.is_active.id_for_label }}').checked;
+    if ((role === 'admin' || role === 'super_admin') && !isActive) {
+        e.preventDefault();
+        showError('Admin users must be active.');
+        return;
+    }
+    
+    // If all validations pass, show loading state
+    showLoading('Updating user...');
+});
+    
+// Role change warning
+const roleSelect = document.getElementById('{{ form.role.id_for_label }}');
+if (roleSelect) {
+    // Store original role value as data attribute
+    roleSelect.setAttribute('data-original', roleSelect.value);
+    
+    roleSelect.addEventListener('change', function() {
+        const newRole = this.value;
+        const originalRole = this.getAttribute('data-original');
+        
+        if (originalRole !== newRole) {
+            let warningMessage = '';
+            let warningTitle = 'Role Change Warning';
+            let additionalInfo = '';
+            
+            switch(newRole) {
+                case 'admin':
+                    warningMessage = 'You are about to grant Admin privileges.';
+                    additionalInfo = 'This user will be able to manage all users and tasks within their division.';
+                    break;
+                case 'super_admin':
+                    warningMessage = 'You are about to grant Super Admin privileges.';
+                    additionalInfo = 'This user will have complete control over the entire system.';
+                    break;
+                case 'collaborator':
+                    warningMessage = 'You are about to set this user as a Project Collaborator.';
+                    additionalInfo = 'This user will be able to manage assigned projects externally and their division will be removed.';
+                    break;
+                case 'collab_user':
+                    warningMessage = 'You are about to set this user as a Collaborator Team Member.';
+                    additionalInfo = 'This user will be part of external collaboration teams and their division will be removed.';
+                    break;
+                case 'user':
+                    warningMessage = 'You are about to set this user as a regular User.';
+                    additionalInfo = 'This user will only be able to manage their own tasks within their division.';
+                    break;
+            }
+            
+            if (warningMessage) {
+                Swal.fire({
+                    title: warningTitle,
+                    html: `<p>${warningMessage}</p><p class="text-sm text-muted">${additionalInfo}</p>`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#4f46e5',
+                    cancelButtonColor: '#ef4444',
+                    confirmButtonText: 'Yes, change role',
+                    cancelButtonText: 'Cancel',
+                    showClass: {
+                        popup: 'animate__animated animate__fadeIn'
+                    }
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        // Update the original role after confirmation
+                        this.setAttribute('data-original', newRole);
+                        // Update division field based on new role
+                        updateDivisionRequirement();
+                    } else {
+                        // Revert to original role if cancelled
+                        this.value = originalRole;
+                        // Ensure division field state matches the reverted role
+                        updateDivisionRequirement();
+                    }
+                });
+            }
+        }
+    });
+}
+    
+// Reset password function with collaboration support
+function resetPassword(username, role) {
+    let warningText = `Are you sure you want to reset the password for user "${username}"?`;
+    if (role === 'collaborator' || role === 'collab_user') {
+        warningText += ' This will send credentials to their external email.';
+    }
+
+    Swal.fire({
+        title: 'Reset Password',
+        html: `<p>${warningText}</p><p class="text-sm text-muted">A new temporary password will be generated.</p>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#4f46e5',
+        cancelButtonColor: '#ef4444',
+        confirmButtonText: 'Yes, reset password',
+        cancelButtonText: 'Cancel'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            showLoading('Resetting password...');
+            
+            // AJAX call to reset password
+            fetch(`/api/users/${username}/reset-password/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                },
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    Swal.fire({
+                        title: 'Password Reset',
+                        text: 'New temporary password has been sent to the user\'s email.',
+                        icon: 'success',
+                        confirmButtonColor: '#4f46e5'
+                    });
+                } else {
+                    throw new Error(data.error || 'Password reset failed');
+                }
+            })
+            .catch(error => {
+                showError('Error resetting password: ' + error.message);
+            });
+        }
+    });
+}
+
+// Enhanced user status toggle with role checks
+function toggleUserStatus(userId, username, isActive, role) {
+    const action = isActive ? 'deactivate' : 'activate';
+    let message = `Are you sure you want to ${action} user "${username}"?`;
+    
+    // Add role-specific warnings
+    if (role === 'collaborator' && isActive) {
+        message += ' This will revoke access to all assigned projects.';
+    } else if (role === 'admin' && isActive) {
+        message += ' This will revoke all administrative privileges.';
+    }
+
+    Swal.fire({
+        title: `${action.charAt(0).toUpperCase() + action.slice(1)} User`,
+        html: `<p>${message}</p>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#4f46e5',
+        cancelButtonColor: '#ef4444',
+        confirmButtonText: `Yes, ${action}`,
+        cancelButtonText: 'Cancel'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            showLoading(`${action.charAt(0).toUpperCase() + action.slice(1)}ing user...`);
+            
+            // AJAX call to toggle status
+            fetch(`/api/users/${userId}/toggle-status/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                },
+                body: JSON.stringify({ is_active: !isActive })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showSuccess(`User ${username} has been ${action}d successfully!`);
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    throw new Error(data.error || 'Status update failed');
+                }
+            })
+            .catch(error => {
+                showError('Error updating user status: ' + error.message);
+            });
+        }
+    });
+}
+
+// Enhanced division-role relationship handler
+function updateDivisionRequirement() {
+    const role = roleSelect.value;
+    const isCollaborator = ['collaborator', 'collab_user'].includes(role);
+    const isAdmin = ['admin', 'super_admin'].includes(role);
+    
+    if (isCollaborator) {
+        // Handle collaborator roles
+        divisionSelect.value = '';
+        divisionSelect.disabled = true;
+        divisionHelp.innerHTML = '<small class="text-muted">External collaborators do not belong to any division</small>';
+    } else if (isAdmin) {
+        // Handle admin roles
+        divisionSelect.disabled = false;
+        divisionHelp.innerHTML = '<small class="text-danger">Division assignment is required for administrative roles</small>';
+    } else {
+        // Handle regular users
+        divisionSelect.disabled = false;
+        divisionHelp.innerHTML = '<small class="text-danger">Division is required for internal users</small>';
+    }
+
+    // Update form validation state
+    divisionSelect.required = !isCollaborator;
+}
+
+// Initialize role-division relationship
+roleSelect.addEventListener('change', updateDivisionRequirement);
+updateDivisionRequirement();
+
+// Username availability check with role context
+const usernameInput = document.getElementById('{{ form.username.id_for_label }}');
+if (usernameInput) {
+    let usernameTimeout;
+    usernameInput.addEventListener('input', function() {
+        clearTimeout(usernameTimeout);
+        const username = this.value.trim();
+        const role = roleSelect.value;
+        
+        if (username.length >= 3) {
+            usernameTimeout = setTimeout(() => {
+                fetch(`/api/users/check-username/?username=${username}&role=${role}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        const feedback = document.getElementById('username-feedback');
+                        if (data.available) {
+                            feedback.className = 'text-success';
+                            feedback.textContent = 'Username is available';
+                        } else {
+                            feedback.className = 'text-danger';
+                            feedback.textContent = 'Username is already taken';
+                        }
+                    })
+                    .catch(() => {
+                        // Handle error silently
+                    });
+            }, 500);
+        }
+    });
+} 
+</script>
+{% endblock %}
+

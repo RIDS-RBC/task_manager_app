@@ -1,0 +1,753 @@
+{% extends 'base.html' %}
+
+{% block title %}Tasks - Task Manager{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h2 mb-0">Tasks</h1>
+        <p class="text-muted">Manage and track your tasks</p>
+    </div>
+    <div>
+        <a href="{% url 'task_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle"></i> New Task
+        </a>
+    </div>
+</div>
+
+<!-- Filters and Search -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            {% csrf_token %}
+            <div class="col-md-3">
+                <label for="search" class="form-label">Search</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="text" class="form-control" id="search" name="search" 
+                           value="{{ search_query|default:'' }}" placeholder="Search tasks...">
+                </div>
+            </div>
+            
+            <div class="col-md-2">
+                <label for="{{ filter_form.status.id_for_label }}" class="form-label">Status</label>
+                {{ filter_form.status }}
+            </div>
+            
+            <div class="col-md-2">
+                <label for="{{ filter_form.priority.id_for_label }}" class="form-label">Priority</label>
+                {{ filter_form.priority }}
+            </div>
+            
+            <div class="col-md-2">
+                <label for="{{ filter_form.assigned_to.id_for_label }}" class="form-label">Assigned To</label>
+                {{ filter_form.assigned_to }}
+            </div>
+            
+            <div class="col-md-1">
+                <label for="{{ filter_form.date_from.id_for_label }}" class="form-label">From</label>
+                {{ filter_form.date_from }}
+            </div>
+            
+            <div class="col-md-1">
+                <label for="{{ filter_form.date_to.id_for_label }}" class="form-label">To</label>
+                {{ filter_form.date_to }}
+            </div>
+            
+            <div class="col-md-1 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-funnel"></i>
+                </button>
+                <a href="{% url 'task_list' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-x-circle"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Tasks List -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">
+            <i class="bi bi-list-task"></i> 
+            Tasks 
+            {% if page_obj.paginator.count %}
+                <span class="badge bg-secondary">{{ page_obj.paginator.count }}</span>
+            {% endif %}
+        </h5>
+        <div class="btn-group btn-group-sm" role="group" aria-label="View toggle">
+            <input type="radio" class="btn-check" name="view-toggle" id="list-view" checked autocomplete="off">
+            <label class="btn btn-outline-primary" for="list-view" title="List View">
+                <i class="bi bi-list"></i>
+            </label>
+            <input type="radio" class="btn-check" name="view-toggle" id="card-view" autocomplete="off">
+            <label class="btn btn-outline-primary" for="card-view" title="Card View">
+                <i class="bi bi-grid"></i>
+            </label>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if page_obj %}
+            <!-- List View -->
+            <div id="list-view-content">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Task</th>
+                                <th>Attachments</th>
+                                <th>Status</th>
+                                <th>Priority</th>
+                                <th>Assigned To</th>
+                                <th>Due Date</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for task in page_obj %}
+                            <tr class="priority-{{ task.priority }}">
+                                <td>
+                                    <div>
+                                        <h6 class="mb-1">
+                                            <a href="{% url 'task_detail' task.id %}" class="text-decoration-none">
+                                                {{ task.title }}
+                                            </a>
+                                        </h6>
+                                        <small class="text-muted">{{ task.description|truncatewords:25|safe }}</small>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% with attachments=task.attachments.all %}
+                                        {% if attachments %}
+                                            <div class="d-flex align-items-center">
+                                                <i class="bi bi-paperclip me-1"></i>
+                                                <span class="badge bg-secondary">{{ attachments.count }}</span>
+                                                <div class="dropdown ms-2">
+                                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                                        View Files
+                                                    </button>
+                                                    <ul class="dropdown-menu">
+                                                        {% for attachment in attachments %}
+                                                        <li>
+                                                            <a class="dropdown-item" href="{{ attachment.file.url }}" target="_blank">
+                                                                <i class="bi bi-file-earmark"></i>
+                                                                {{ attachment.filename }}
+                                                                <small class="text-muted">({{ attachment.get_file_size_display }})</small>
+                                                            </a>
+                                                        </li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        {% else %}
+                                            <span class="text-muted">No files</span>
+                                        {% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    <span class="status-badge status-{{ task.status }}">
+                                        {{ task.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ task.get_priority_display }}</span>
+                                </td>
+                                <td>
+                                    {% with assignees=task.assigned_to.all %}
+                                        {% if assignees %}
+                                            {% if assignees.count == 1 %}
+                                                {% with assignee=assignees.first %}
+                                                <div class="d-flex align-items-center">
+                                                    <div class="user-avatar me-2" style="width: 30px; height: 30px; font-size: 0.8rem;">
+                                                        {{ assignee.first_name.0|default:assignee.username.0|upper }}
+                                                    </div>
+                                                    <div>
+                                                        <div class="small">{{ assignee.get_full_name|default:assignee.username }}</div>
+                                                        <div class="text-muted small">{{ assignee.division.name|default:"No Division" }}</div>
+                                                    </div>
+                                                </div>
+                                                {% endwith %}
+                                            {% else %}
+                                                <div class="d-flex align-items-center">
+                                                    <div class="user-avatar-group me-2">
+                                                        {% for assignee in assignees|slice:":3" %}
+                                                        <div class="user-avatar" style="width: 25px; height: 25px; font-size: 0.7rem;" title="{{ assignee.get_display_name }}">
+                                                            {{ assignee.first_name.0|default:assignee.username.0|upper }}
+                                                        </div>
+                                                        {% endfor %}
+                                                        {% if assignees.count > 3 %}
+                                                        <div class="user-avatar-more" style="width: 25px; height: 25px; font-size: 0.7rem;">
+                                                            +{{ assignees.count|add:"-3" }}
+                                                        </div>
+                                                        {% endif %}
+                                                    </div>
+                                                    <div>
+                                                        <div class="small">{{ task.get_assignees_display }}</div>
+                                                        <div class="text-muted small">{{ assignees.count }} member{{ assignees.count|pluralize }}</div>
+                                                    </div>
+                                                </div>
+                                            {% endif %}
+                                        {% else %}
+                                            <div class="d-flex align-items-center">
+                                                <div class="user-avatar me-2" style="width: 30px; height: 30px; font-size: 0.8rem; background-color: #6c757d;">
+                                                    <i class="bi bi-person-x"></i>
+                                                </div>
+                                                <div>
+                                                    <div class="small text-muted">Unassigned</div>
+                                                    <div class="text-muted small">No assignee</div>
+                                                </div>
+                                            </div>
+                                        {% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td>
+                                    {% if task.due_date %}
+                                        <div class="small">{{ task.due_date|date:"M d, Y" }}</div>
+                                        <div class="text-muted small">{{ task.due_date|date:"H:i" }}</div>
+                                        {% if task.is_overdue %}
+                                            <span class="badge bg-danger small">Overdue</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="text-muted">No due date</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="small">{{ task.created_at|date:"M d, Y" }}</div>
+                                    <div class="text-muted small">{{ task.created_at|timesince }} ago</div>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{% url 'task_detail' task.id %}" class="btn btn-outline-primary btn-sm" title="View">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        {% if task.user_can_edit %}
+                                        <a href="{% url 'task_edit' task.id %}" class="btn btn-outline-secondary btn-sm" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        {% endif %}
+                                        {% if user.is_admin or task.created_by == user %}
+                                        <button class="btn btn-outline-danger btn-sm" 
+                                                title="Delete"
+                                                onclick="confirmDelete({{ task.id }}, '{{ task.title|escapejs }}')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                        {% endif %}
+                                        {% if task.user_can_update_status %}
+                                        <div class="dropdown">
+                                            <button class="btn btn-outline-success btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" title="Update Status">
+                                                <i class="bi bi-check-circle"></i>
+                                            </button>
+                                            <ul class="dropdown-menu">
+                                                <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'pending')">
+                                                    <i class="bi bi-clock text-warning"></i> Pending
+                                                </a></li>
+                                                <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'in_progress')">
+                                                    <i class="bi bi-arrow-clockwise text-info"></i> In Progress
+                                                </a></li>
+                                                <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'completed')">
+                                                    <i class="bi bi-check-circle text-success"></i> Completed
+                                                </a></li>
+                                                <li><a class="dropdown-item" href="#" onclick="updateTaskStatus({{ task.id }}, 'cancelled')">
+                                                    <i class="bi bi-x-circle text-danger"></i> Cancelled
+                                                </a></li>
+                                            </ul>
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <!-- Card View -->
+            <div id="card-view-content" style="display: none;">
+                <div class="row p-3">
+                    {% for task in page_obj %}
+                    <div class="col-lg-4 col-md-6 mb-3">
+                        <div class="card task-item priority-{{ task.priority }}">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="card-title mb-0">
+                                        <a href="{% url 'task_detail' task.id %}" class="text-decoration-none">
+                                            {{ task.title|truncatechars:30 }}
+                                        </a>
+                                    </h6>
+                                    <span class="badge bg-secondary">{{ task.get_priority_display }}</span>
+                                </div>
+                                <p class="card-text text-muted small">{{ task.description|truncatewords:25|safe }}</p>
+                                {% with attachments=task.attachments.all %}
+                                    {% if attachments %}
+                                        <div class="mb-2">
+                                            <small class="text-muted">
+                                                <i class="bi bi-paperclip"></i> {{ attachments.count }} file{{ attachments.count|pluralize }}
+                                            </small>
+                                            <div class="mt-1">
+                                                {% for attachment in attachments|slice:":2" %}
+                                                    <a href="{{ attachment.file.url }}" 
+                                                       class="badge bg-light text-dark text-decoration-none me-1" 
+                                                       target="_blank">
+                                                        <i class="bi bi-file-earmark"></i>
+                                                        {{ attachment.filename|truncatechars:15 }}
+                                                    </a>
+                                                {% endfor %}
+                                                {% if attachments.count > 2 %}
+                                                    <span class="badge bg-secondary">+{{ attachments.count|add:"-2" }} more</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endwith %}
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="status-badge status-{{ task.status }}">
+                                        {{ task.get_status_display }}
+                                    </span>
+                                    <small class="text-muted">{{ task.created_at|date:"M d" }}</small>
+                                </div>
+                                {% if task.due_date %}
+                                <div class="mt-2">
+                                    <small class="text-muted">
+                                        <i class="bi bi-alarm"></i> Due: {{ task.due_date|date:"M d, Y" }}
+                                        {% if task.is_overdue %}
+                                            <span class="badge bg-danger ms-1">Overdue</span>
+                                        {% endif %}
+                                    </small>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% else %}
+            <div class="text-center py-5">
+                <i class="bi bi-inbox" style="font-size: 4rem; color: #e5e7eb;"></i>
+                <h4 class="mt-3 text-muted">No tasks found</h4>
+                <p class="text-muted">Try adjusting your filters or create a new task.</p>
+                <a href="{% url 'task_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Create New Task
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+            
+
+
+<!-- Pagination -->
+{% if page_obj.has_other_pages %}
+<nav aria-label="Tasks pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page=1{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.priority %}&priority={{ request.GET.priority }}{% endif %}{% if request.GET.assigned_to %}&assigned_to={{ request.GET.assigned_to }}{% endif %}{% if request.GET.date_from %}&date_from={{ request.GET.date_from }}{% endif %}{% if request.GET.date_to %}&date_to={{ request.GET.date_to }}{% endif %}">First</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.priority %}&priority={{ request.GET.priority }}{% endif %}{% if request.GET.assigned_to %}&assigned_to={{ request.GET.assigned_to }}{% endif %}{% if request.GET.date_from %}&date_from={{ request.GET.date_from }}{% endif %}{% if request.GET.date_to %}&date_to={{ request.GET.date_to }}{% endif %}">Previous</a>
+            </li>
+        {% endif %}
+        
+        <li class="page-item active">
+            <span class="page-link">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        </li>
+        
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.priority %}&priority={{ request.GET.priority }}{% endif %}{% if request.GET.assigned_to %}&assigned_to={{ request.GET.assigned_to }}{% endif %}{% if request.GET.date_from %}&date_from={{ request.GET.date_from }}{% endif %}{% if request.GET.date_to %}&date_to={{ request.GET.date_to }}{% endif %}">Next</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.priority %}&priority={{ request.GET.priority }}{% endif %}{% if request.GET.assigned_to %}&assigned_to={{ request.GET.assigned_to }}{% endif %}{% if request.GET.date_from %}&date_from={{ request.GET.date_from }}{% endif %}{% if request.GET.date_to %}&date_to={{ request.GET.date_to }}{% endif %}">Last</a>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+/* User Avatar Styles */
+.user-avatar {
+    background: #4f46e5;
+    color: white;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    margin-right: 2px;
+}
+
+.user-avatar-group {
+    display: flex;
+    align-items: center;
+}
+
+.user-avatar-more {
+    background: #6c757d;
+    color: white;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 0.6rem;
+}
+
+/* Status Badge Styles */
+.status-badge {
+    padding: 0.25rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+/* Status Colors */
+.status-pending { background-color: #fef3c7; color: #92400e; }
+.status-in_progress { background-color: #dbeafe; color: #1e40af; }
+.status-completed { background-color: #d1fae5; color: #065f46; }
+.status-cancelled { background-color: #fee2e2; color: #dc2626; }
+.status-review { background-color: #f3e8ff; color: #7c3aed; }
+.status-blocked { background-color: #fecaca; color: #dc2626; }
+
+/* Priority Indicators */
+.priority-urgent { border-left: 4px solid #dc2626; }
+.priority-high { border-left: 4px solid #ea580c; }
+.priority-medium { border-left: 4px solid #d97706; }
+.priority-low { border-left: 4px solid #65a30d; }
+
+/* Task Card Styles */
+.task-item {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.task-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+/* View Toggle Styles */
+.btn-check:checked + .btn-outline-primary {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+    color: #fff;
+}
+
+/* Attachment Styles */
+.attachment-preview {
+    max-width: 100px;
+    max-height: 100px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.file-icon {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    margin-right: 8px;
+}
+
+/* Button Group Styles */
+.btn-group .btn {
+    border-radius: 0;
+}
+
+.btn-group .btn:first-child {
+    border-top-left-radius: 0.375rem;
+    border-bottom-left-radius: 0.375rem;
+}
+
+.btn-group .btn:last-child {
+    border-top-right-radius: 0.375rem;
+    border-bottom-right-radius: 0.375rem;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+// CSRF token setup for AJAX requests
+function getCSRFToken() {
+    // Try multiple ways to get CSRF token
+    let csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    
+    if (!csrfToken) {
+        csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    }
+    
+    if (!csrfToken) {
+        // Get from cookie if available
+        const cookieValue = document.cookie
+            .split('; ')
+            .find(row => row.startsWith('csrftoken='))
+            ?.split('=')[1];
+        csrfToken = cookieValue;
+    }
+    
+    return csrfToken;
+}
+
+// View toggle functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Get elements
+    const listViewRadio = document.getElementById('list-view');
+    const cardViewRadio = document.getElementById('card-view');
+    const listViewContent = document.getElementById('list-view-content');
+    const cardViewContent = document.getElementById('card-view-content');
+
+    // Verify all elements exist
+    if (!listViewRadio || !cardViewRadio || !listViewContent || !cardViewContent) {
+        console.error('View toggle elements not found');
+        return;
+    }
+
+    // Functions to switch views
+    function showListView() {
+        listViewContent.style.display = 'block';
+        cardViewContent.style.display = 'none';
+        listViewRadio.checked = true;
+        console.log('Switched to list view');
+    }
+
+    function showCardView() {
+        listViewContent.style.display = 'none';
+        cardViewContent.style.display = 'block';
+        cardViewRadio.checked = true;
+        console.log('Switched to card view');
+    }
+
+    // Event listeners for radio buttons
+    listViewRadio.addEventListener('change', function() {
+        if (this.checked) {
+            showListView();
+        }
+    });
+
+    cardViewRadio.addEventListener('change', function() {
+        if (this.checked) {
+            showCardView();
+        }
+    });
+
+    // Event listeners for labels (Bootstrap behavior)
+    document.querySelector('label[for="list-view"]').addEventListener('click', function(e) {
+        e.preventDefault();
+        listViewRadio.checked = true;
+        showListView();
+    });
+
+    document.querySelector('label[for="card-view"]').addEventListener('click', function(e) {
+        e.preventDefault();
+        cardViewRadio.checked = true;
+        showCardView();
+    });
+
+    // Initialize with list view
+    showListView();
+
+    // Auto-submit form on filter change
+    document.querySelectorAll('select[name="status"], select[name="priority"], select[name="assigned_to"]').forEach(function(select) {
+        select.addEventListener('change', function() {
+            this.form.submit();
+        });
+    });
+
+    // Search with debounce
+    let searchTimeout;
+    const searchInput = document.getElementById('search');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                this.form.submit();
+            }, 500);
+        });
+    }
+});
+
+// Delete confirmation
+function confirmDelete(taskId, taskTitle) {
+    Swal.fire({
+        title: 'Delete Task?',
+        html: `<b>${taskTitle}</b><br>This action cannot be undone.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Delete',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#d33',
+        reverseButtons: true,
+    }).then((result) => {
+        if (result.isConfirmed) {
+            window.location.href = `/tasks/${taskId}/delete/`;
+        }
+    });
+}
+
+// UPDATED: Main status update function with comment popup for in_progress
+function updateTaskStatus(taskId, status) {
+    // Get CSRF token using improved function
+    const csrfToken = getCSRFToken();
+    
+    if (!csrfToken) {
+        Swal.fire('Error', 'CSRF token not found. Please refresh the page and try again.', 'error');
+        return;
+    }
+
+    // Check if status is changing to "in_progress" - if so, require comment
+    if (status === 'in_progress') {
+        Swal.fire({
+            title: 'Provide Reason for In Progress',
+            html: `
+                <p class="mb-3">Please provide a comment about why the task stil under progress:</p>
+                <textarea id="progressComment" class="form-control" rows="4" 
+                    placeholder="What have you done so far on this task and provide the plan for the next move"></textarea>
+            `,
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonText: 'Update Status & Add Comment',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#28a745',
+            preConfirm: () => {
+                const comment = document.getElementById('progressComment').value.trim();
+                if (!comment) {
+                    Swal.showValidationMessage('Please provide a comment before changing status to In Progress');
+                    return false;
+                }
+                return comment;
+            },
+            allowOutsideClick: false
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Update status and add comment
+                updateStatusWithComment(taskId, status, result.value, csrfToken);
+            }
+            // If cancelled, do nothing
+        });
+    } else {
+        // For other status changes, proceed normally
+        updateStatusOnly(taskId, status, csrfToken);
+    }
+}
+
+function updateStatusWithComment(taskId, status, comment, csrfToken) {
+    // Show loading
+    Swal.fire({
+        title: 'Updating...',
+        text: 'Please wait while we update the task status and add your comment.',
+        allowOutsideClick: false,
+        showConfirmButton: false,
+        willOpen: () => Swal.showLoading()
+    });
+    
+    // Update status first
+    fetch(`/tasks/${taskId}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            // Add comment
+            return fetch(`/tasks/${taskId}/add-comment/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    content: comment,
+                    is_internal: false
+                })
+            });
+        } else {
+            throw new Error(data.error || 'Failed to update status');
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            Swal.fire({
+                title: 'Success!',
+                text: 'Task status updated and comment added successfully.',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            }).then(() => {
+                // Reload page to show changes
+                location.reload();
+            });
+        } else {
+            throw new Error(data.error || 'Failed to add comment');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        Swal.fire({
+            title: 'Error',
+            text: 'Failed to update status. Please try again.',
+            icon: 'error'
+        });
+    });
+}
+
+function updateStatusOnly(taskId, status, csrfToken) {
+    // Regular status update without comment requirement
+    fetch(`/tasks/${taskId}/update-status/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ status: status })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            Swal.fire({
+                title: 'Success!',
+                text: 'Task status updated successfully',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+            }).then(() => {
+                location.reload();
+            });
+        } else {
+            Swal.fire('Error', data.error || 'Failed to update status', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        Swal.fire('Error', 'Failed to update status. Please try again.', 'error');
+    });
+}
+</script>
+{% endblock %}

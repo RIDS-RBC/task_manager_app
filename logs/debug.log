@@ -1,0 +1,14 @@
+ERROR 2025-08-04 15:23:39,084 utils Template rendering error: email/notification.html
+ERROR 2025-08-04 15:25:46,337 utils Template rendering error: email/notification.html
+INFO 2025-08-04 15:28:07,152 utils Starting email notification for user: philemon.rwanda01@gmail.com
+ERROR 2025-08-04 15:28:07,152 utils Email template not found: email/notification.html
+INFO 2025-08-04 15:32:11,043 utils Starting email notification for user: philemon.rwanda01@gmail.com
+ERROR 2025-08-04 15:32:11,043 utils Email template not found: email/notification.html
+INFO 2025-08-04 15:33:41,806 utils Starting email notification for user: philemon.rwanda01@gmail.com
+ERROR 2025-08-04 15:33:41,807 utils Email template not found: email/notification.html
+INFO 2025-08-04 15:36:30,914 utils Starting email notification for user: philemon.rwanda01@gmail.com
+ERROR 2025-08-04 15:36:30,914 utils Email template not found: email/notification.html
+INFO 2025-08-04 15:38:43,747 utils Starting email notification for user: philemon.rwanda01@gmail.com
+ERROR 2025-08-04 15:38:43,747 utils Email template not found: email/notification.html
+INFO 2025-08-04 15:44:01,677 utils Starting email notification for user: philemon.rwanda01@gmail.com
+ERROR 2025-08-04 15:44:01,679 utils Email template not found: email/notification.html

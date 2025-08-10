@@ -1,0 +1,622 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% block extrahead %}
+    {{ form.media }}
+    {% endblock %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Task Manager{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    {% block extra_css %}{% endblock %}
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --secondary-color: #6366f1;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --dark-color: #1f2937;
+            --light-color: #f8fafc;
+            --sidebar-width: 16.666667%; /* Matches col-md-2 width */
+        }
+        body { background-color: var(--light-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar-brand { font-weight: 700; color: var(--primary-color) !important; }
+        
+        /* Fixed navbar styles */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1001;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        /* Fixed sidebar styles */
+        .sidebar { 
+            position: fixed;
+            top: 76px; /* Account for navbar height */
+            left: 0;
+            height: calc(100vh - 76px);
+            width: var(--sidebar-width);
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); 
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        
+        /* Main content adjustment for fixed sidebar and navbar */
+        .main-content-wrapper {
+            margin-left: var(--sidebar-width);
+            margin-top: 76px; /* Account for fixed navbar */
+            min-height: calc(100vh - 76px);
+        }
+        
+        /* Body adjustment for fixed navbar */
+        body {
+            padding-top: 0;
+        }
+        
+        /* Update banner positioning for fixed navbar */
+        #update-banner {
+            position: fixed;
+            top: 76px; /* Position below the fixed navbar */
+            left: 0;
+            right: 0;
+            z-index: 999; /* Below navbar but above other content */
+            margin-bottom: 0;
+            border-radius: 0;
+            font-size: 1.1rem;
+        }
+        
+        /* Adjust main content when banner is visible */
+        .banner-visible .main-content-wrapper {
+            margin-top: 120px; /* 76px navbar + ~44px banner */
+        }
+        
+        .banner-visible .public-content {
+            margin-top: 120px; /* 76px navbar + ~44px banner */
+        }
+        
+        .sidebar .nav-link { color: rgba(255,255,255,0.8); padding: 12px 20px; margin: 5px 10px; border-radius: 8px; transition: all 0.3s ease; }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active { color: white; background-color: rgba(255,255,255,0.2); transform: translateX(5px); }
+        .main-content { padding: 20px; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+        .card-header { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); color: white; border-radius: 12px 12px 0 0 !important; padding: 15px 20px; }
+        .btn-primary { background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); border: none; border-radius: 8px; padding: 10px 20px; transition: all 0.3s ease; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(79, 70, 229, 0.4); }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .form-control:focus { border-color: var(--primary-color); box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.25); }
+        .dropdown-menu { border: none; box-shadow: 0 4px 20px rgba(0,0,0,0.1); border-radius: 10px; }
+        
+        /* Public content adjustment for fixed navbar */
+        .public-content { min-height: calc(100vh - 76px); display: flex; align-items: center; justify-content: center; flex-direction: column; margin-top: 76px; }
+        .welcome-card { background: white; border-radius: 15px; padding: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; max-width: 500px; }
+        .user-avatar {
+            background: var(--primary-color);
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        /* Enhanced message styling for forms */
+        .form-messages {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-messages .alert {
+            border-radius: 8px;
+            border: none;
+            padding: 12px 16px;
+            font-size: 0.9rem;
+        }
+        
+        .alert-success {
+            background-color: #d1fae5;
+            color: #065f46;
+            border-left: 4px solid #10b981;
+        }
+        
+        .alert-error, .alert-danger {
+            background-color: #fef2f2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+        }
+        
+        .alert-warning {
+            background-color: #fef3c7;
+            color: #92400e;
+            border-left: 4px solid #f59e0b;
+        }
+        
+        .alert-info {
+            background-color: #dbeafe;
+            color: #1e40af;
+            border-left: 4px solid #3b82f6;
+        }
+        
+        /* Comment tagging styles */
+        #user-list {
+            display: none;
+            position: absolute;
+            background: white;
+            border: 1px solid rgba(0,0,0,0.1);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1050;
+            width: 250px;
+        }
+
+        .user-suggestion {
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .user-suggestion:hover {
+            background-color: var(--light-color);
+        }
+
+        .user-suggestion small {
+            color: var(--secondary-color);
+            margin-left: 8px;
+            font-size: 0.8rem;
+        }
+        
+        /* Mention suggestions styling */
+        .mention-suggestions {
+            display: none;
+            position: absolute;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1050;
+            width: 250px;
+        }
+
+        .user-suggestion {
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.2s;
+        }
+
+        .user-suggestion:hover {
+            background-color: #f8f9fa;
+        }
+
+        .user-suggestion small {
+            color: #6c757d;
+            font-size: 0.875em;
+        }
+
+        .mention-link {
+            color: var(--primary);
+            font-weight: 500;
+            text-decoration: none;
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 250px;
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+                top: 76px; /* Keep navbar spacing on mobile */
+                height: calc(100vh - 76px);
+            }
+            .sidebar.show {
+                transform: translateX(0);
+            }
+            .main-content-wrapper {
+                margin-left: 0;
+                margin-top: 76px; /* Account for fixed navbar on mobile */
+            }
+            .public-content {
+                margin-top: 76px; /* Account for fixed navbar on mobile */
+            }
+        }
+    </style>
+</head>
+<!-- User suggestion list container -->
+<div id="user-list"></div>
+<body>
+{% if user.is_authenticated %}
+<div id="update-banner" class="alert alert-info text-center fade-in" style="display:none;">
+    🎉 Task Manager has been updated to <strong>V1.2</strong>! Enjoy new features and improvements.
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const commentBoxes = document.querySelectorAll('.comment-content');
+        let currentTriggerPosition = null;
+        let activeCommentBox = null;
+
+        commentBoxes.forEach(commentBox => {
+            commentBox.addEventListener('input', function(e) {
+                const cursorPosition = this.selectionStart;
+                const content = this.value;
+                const lastAtSymbol = content.lastIndexOf('@', cursorPosition);
+                
+                if (lastAtSymbol !== -1 && 
+                    (lastAtSymbol === 0 || content[lastAtSymbol - 1] === ' ')) {
+                    const query = content.substring(lastAtSymbol + 1, cursorPosition);
+                    currentTriggerPosition = lastAtSymbol;
+                    activeCommentBox = this;
+                    positionUserList(this);
+                    fetchUsers(query);
+                } else {
+                    hideUserList();
+                }
+            });
+        });
+
+        // Close user list when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!document.getElementById('user-list')?.contains(e.target) && 
+                !e.target.classList.contains('comment-content')) {
+                hideUserList();
+            }
+        });
+    });
+
+function fetchUsers(query) {
+    // Don't search if query is too short
+    if (query.length < 2) {
+        hideUserList();
+        return;
+    }
+    
+    // Get CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+    if (!csrfToken) {
+        console.error('CSRF token not found');
+        return;
+    }
+
+    // Make API request
+    fetch(`/api/users/search/?q=${encodeURIComponent(query)}`, {
+        method: 'GET',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data && Array.isArray(data.users)) {
+            displayUsers(data.users);
+        } else {
+            console.warn('Invalid response format:', data);
+            hideUserList();
+        }
+    })
+    .catch(error => {
+        console.error('Error fetching users:', error);
+        hideUserList();
+    });
+}
+
+    function positionUserList(commentBox) {
+        const userList = document.getElementById('user-list');
+        const rect = commentBox.getBoundingClientRect();
+        userList.style.top = `${rect.bottom + window.scrollY + 5}px`;
+        userList.style.left = `${rect.left}px`;
+    }
+
+    function displayUsers(users) {
+        const userList = document.getElementById('user-list');
+        userList.innerHTML = '';
+        
+        if (users.length) {
+            userList.style.display = 'block';
+            users.forEach(user => {
+                const div = document.createElement('div');
+                div.className = 'user-suggestion';
+                div.innerHTML = `
+                    <span>${user.name}</span>
+                    <small>${user.email}</small>
+                `;
+                div.addEventListener('click', () => insertUser(user));
+                userList.appendChild(div);
+            });
+        } else {
+            hideUserList();
+        }
+    }
+
+    function insertUser(user) {
+        if (!activeCommentBox) return;
+
+        const content = activeCommentBox.value;
+        const cursorPosition = activeCommentBox.selectionStart;
+        const lastAtSymbol = content.lastIndexOf('@', cursorPosition);
+        
+        if (lastAtSymbol !== -1) {
+            const newContent = 
+                content.substring(0, lastAtSymbol) + 
+                `@${user.username} ` + 
+                content.substring(cursorPosition);
+            
+            activeCommentBox.value = newContent;
+            hideUserList();
+            activeCommentBox.focus();
+        }
+    }
+
+    function hideUserList() {
+        const userList = document.getElementById('user-list');
+        if (userList) {
+            userList.style.display = 'none';
+        }
+        currentTriggerPosition = null;
+        activeCommentBox = null;
+    }
+(function() {
+    var banner = document.getElementById('update-banner');
+    var bannerKey = 'tm_v2_banner_seen';
+    var now = new Date().getTime();
+    var threeDays = 3 * 24 * 60 * 60 * 1000;
+    var seen = localStorage.getItem(bannerKey);
+    if (!seen || now - parseInt(seen) < threeDays) {
+        if (banner) {
+            banner.style.display = 'block';
+            // Add class to body to adjust content spacing
+            document.body.classList.add('banner-visible');
+        }
+        if (!seen) localStorage.setItem(bannerKey, now);
+    }
+})();
+document.addEventListener('DOMContentLoaded', function() {
+    const commentBoxes = document.querySelectorAll('.comment-content');
+    let activeCommentBox = null;
+    let mentionListVisible = false;
+
+    commentBoxes.forEach(commentBox => {
+        commentBox.addEventListener('input', function(e) {
+            const cursorPosition = this.selectionStart;
+            const content = this.value;
+            const lastAtSymbol = content.lastIndexOf('@', cursorPosition);
+            
+            if (lastAtSymbol !== -1 && 
+                (lastAtSymbol === 0 || content[lastAtSymbol - 1] === ' ')) {
+                const query = content.substring(lastAtSymbol + 1, cursorPosition);
+                activeCommentBox = this;
+                if (query.length >= 1) {
+                    fetchUsers(query, this);
+                }
+            }
+        });
+    });
+
+    function fetchUsers(query, commentBox) {
+        fetch(`/api/users/search/?q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+                showUserList(data.users, commentBox);
+            })
+            .catch(error => console.error('Error:', error));
+    }
+
+    function showUserList(users, commentBox) {
+        const userList = document.getElementById('user-list');
+        userList.innerHTML = '';
+        
+        if (users.length) {
+            users.forEach(user => {
+                const div = document.createElement('div');
+                div.className = 'user-suggestion';
+                div.innerHTML = `
+                    <span>${user.name}</span>
+                    <small>${user.email}</small>
+                `;
+                div.addEventListener('click', () => insertMention(user, commentBox));
+                userList.appendChild(div);
+            });
+            
+            // Position the list below the comment box
+            const rect = commentBox.getBoundingClientRect();
+            userList.style.top = `${rect.bottom}px`;
+            userList.style.left = `${rect.left}px`;
+            userList.style.display = 'block';
+            mentionListVisible = true;
+        } else {
+            userList.style.display = 'none';
+            mentionListVisible = false;
+        }
+    }
+
+    function insertMention(user, commentBox) {
+        const content = commentBox.value;
+        const cursorPosition = commentBox.selectionStart;
+        const lastAtSymbol = content.lastIndexOf('@', cursorPosition);
+        
+        if (lastAtSymbol !== -1) {
+            const newContent = 
+                content.substring(0, lastAtSymbol) + 
+                `@${user.username} ` + 
+                content.substring(cursorPosition);
+            
+            commentBox.value = newContent;
+            document.getElementById('user-list').style.display = 'none';
+            mentionListVisible = false;
+            commentBox.focus();
+        }
+    }
+
+    // Close user list when clicking outside
+    document.addEventListener('click', function(e) {
+        if (mentionListVisible && 
+            !e.target.classList.contains('comment-content') && 
+            !e.target.closest('#user-list')) {
+            document.getElementById('user-list').style.display = 'none';
+            mentionListVisible = false;
+        }
+    });
+});
+</script>
+{% endif %}
+
+<nav class="navbar navbar-expand-lg navbar-light bg-white">
+    {% if user.is_authenticated %}
+    <div class="container-fluid">
+        <a class="navbar-brand d-flex align-items-center" href="{% url 'dashboard' %}">
+            <img src="{% static 'images/government_logo.png' %}" alt="Logo" style="height: 70px; margin-right: 20px;">
+        </a>
+        <div class="navbar-nav ms-auto">
+            <div class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                    <div class="user-avatar me-2">{{ user.first_name.0|default:user.username.0|upper }}</div>
+                    {{ user.first_name }} {{ user.last_name }}
+                </a>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+                    <li><a class="dropdown-item" href="{% url 'task_list' %}"><i class="bi bi-list-task"></i> My Tasks</a></li>
+                    {% if user.is_admin %}<li><a class="dropdown-item" href="{% url 'user_management' %}"><i class="bi bi-people"></i> Manage Users</a></li>{% endif %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</nav>
+
+{% if user.is_authenticated %}
+<!-- Fixed Sidebar -->
+<nav class="sidebar bg-primary">
+    <div class="sidebar-sticky pt-3">
+        <ul class="nav flex-column">
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2"></i> Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'task_list' %}active{% endif %}" href="{% url 'task_list' %}"><i class="bi bi-list-task"></i> Tasks</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'task_create' %}active{% endif %}" href="{% url 'task_create' %}"><i class="bi bi-plus-circle"></i> Create Task</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'reports' %}active{% endif %}" href="{% url 'reports' %}"><i class="bi bi-bar-chart"></i> Reports</a></li>
+            {% if user.is_admin %}
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'user_management' %}active{% endif %}" href="{% url 'user_management' %}"><i class="bi bi-people"></i> Users</a></li>
+            {% endif %}
+            {% if user.is_super_admin %}
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'project_list' %}active{% endif %}" href="{% url 'project_list' %}"><i class="bi bi-folder"></i> Projects</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'project_create' %}active{% endif %}" href="{% url 'project_create' %}"><i class="bi bi-folder-plus"></i> Create Project</a></li>
+            <li class="nav-item"><a class="nav-link {% if request.resolver_match.url_name == 'division_list' %}active{% endif %}" href="{% url 'division_list' %}"><i class="bi bi-diagram-3"></i> View Divisions</a></li>
+            {% endif %}
+        </ul>
+        <div class="mt-5 ms-3">
+            <span class="text-light" style="font-size:1rem;">
+                Task Manager V1.2
+            </span>
+        </div>
+    </div>
+</nav>
+
+<!-- Main Content Wrapper -->
+<div class="main-content-wrapper">
+{% else %}
+<div class="container-fluid">
+{% endif %}
+    <main class="py-4 main-content">
+        <!-- Global messages (only for non-form pages) -->
+        <!-- {% if messages and not show_messages_in_form %}
+            <div class="mb-4">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %} -->
+        
+        {% block content %}
+            {% if not user.is_authenticated %}
+            <div class="public-content">
+                <div class="welcome-card">
+                    <h1 class="mb-4"><i class="bi bi-kanban text-primary"></i></h1>
+                    <h2 class="mb-3">Welcome to Task Manager</h2>
+                    <p class="text-muted mb-4">Organize your tasks, track progress, and boost productivity with our comprehensive task management system.</p>
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        <a href="{% url 'login' %}" class="btn btn-primary btn-lg me-md-2">
+                            <i class="bi bi-box-arrow-in-right"></i> Login
+                        </a>
+                        <a href="{% url 'register' %}" class="btn btn-outline-primary btn-lg">
+                            <i class="bi bi-person-plus"></i> Register
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+                {{ block.super }}
+            {% endif %}
+        {% endblock %}
+    </main>
+{% if user.is_authenticated %}
+</div>
+{% else %}
+</div>
+{% endif %}
+
+<!-- {% block form_messages %}
+    {% if messages and show_messages_in_form %}
+        <div class="form-messages">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                <i class="bi bi-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' or message.tags == 'danger' %}exclamation-triangle{% elif message.tags == 'warning' %}exclamation-triangle{% else %}info-circle{% endif %}"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endblock %} -->
+
+{% block extra_js %}{% endblock %}
+</body>
+{% if messages %}
+  <div aria-live="polite" aria-atomic="true" class="position-fixed top-0 end-0 p-3" style="z-index: 1080;">
+    {% for message in messages %}
+      <div class="toast align-items-center text-bg-{{ message.tags }} border-0 show mb-2" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+          <div class="toast-body">
+            {{ message }}
+          </div>
+          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  <script>
+    document.querySelectorAll('.toast').forEach(function(toastEl) {
+      new bootstrap.Toast(toastEl, { delay: 4000 }).show();
+    });
+  </script>
+{% endif %}
+</html>

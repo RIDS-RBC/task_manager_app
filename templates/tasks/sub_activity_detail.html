@@ -1,0 +1,264 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ sub_activity.title }} - Sub Activity{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <!-- Breadcrumb Navigation -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'project_detail' project.id %}">{{ project.title }}</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'main_activity_list' project.id %}">Main Activities</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'main_activity_detail' project.id main_activity.id %}">{{ main_activity.title }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ sub_activity.title }}</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>{{ sub_activity.title }}</h2>
+        <div>
+            {% if can_edit %}
+                <a href="{% url 'sub_activity_edit' project.id main_activity.id sub_activity.id %}" class="btn btn-warning">
+                    <i class="bi bi-pencil"></i> Edit
+                </a>
+            {% endif %}
+            {% if can_create_task %}
+                <a href="{% url 'sub_activity_task_create' project.id main_activity.id sub_activity.id %}" class="btn btn-success">
+                    <i class="bi bi-plus-circle"></i> Create Task
+                </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="row">
+        <!-- Sub Activity Details -->
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Sub Activity Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Code:</strong> {{ sub_activity.code|default:"N/A" }}</p>
+                            <p><strong>Status:</strong> 
+                                <span class="badge {{ sub_activity.get_status_badge_class }}">
+                                    {{ sub_activity.get_status_display }}
+                                </span>
+                            </p>
+                            <p><strong>Priority:</strong> 
+                                <span class="badge {{ sub_activity.get_priority_badge_class }}">
+                                    {{ sub_activity.get_priority_display }}
+                                </span>
+                            </p>
+                           <!-- <p><strong>Assigned Admin:</strong> {{ sub_activity.assigned_to_admin.get_display_name|default:"Unassigned" }}</p>-->
+                            <p><strong>Assignees:</strong></p>
+                            {% with assignees=sub_activity.assignees.all %}
+                                {% if assignees %}
+                                    <ul class="list-unstyled mb-2">
+                                        {% for assignee in assignees %}
+                                            <li class="mb-1 d-flex align-items-center">
+                                                <span class="user-avatar me-2" style="width: 24px; height: 24px; font-size: 0.8rem;">
+                                                    {{ assignee.first_name.0|default:assignee.username.0|upper }}
+                                                </span>
+                                                {{ assignee.get_full_name|default:assignee.username }}
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                {% else %}
+                                    <span class="text-muted">Unassigned</span>
+                                {% endif %}
+                            {% endwith %}
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Start Date:</strong> {{ sub_activity.start_date|default:"Not set" }}</p>
+                            <p><strong>End Date:</strong> {{ sub_activity.end_date|default:"Not set" }}</p>
+                            <p><strong>Created By:</strong> {{ sub_activity.created_by.get_display_name }}</p>
+                            <p><strong>Created At:</strong> {{ sub_activity.created_at|date:"Y-m-d H:i" }}</p>
+                        </div>
+                    </div>
+                    
+                    {% if sub_activity.description %}
+                        <div class="mt-3">
+                            <strong>Description:</strong>
+                            <div class="mt-2">{{ sub_activity.description|safe }}</div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Tasks -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Tasks ({{ tasks.count }})</h5>
+                    {% if can_create_task %}
+                        <a href="{% url 'sub_activity_task_create' project.id main_activity.id sub_activity.id %}" class="btn btn-primary btn-sm">
+                            <i class="bi bi-plus-circle"></i> Add Task
+                        </a>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if tasks %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Task</th>
+                                        <th>Status</th>
+                                        <th>Priority</th>
+                                        <th>Assigned To</th>
+                                        <th>Due Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for task in tasks %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ task.title }}</strong>
+                                                {% if task.description %}
+                                                    <br><small class="text-muted">{{ task.description|striptags|truncatewords:10 }}</small>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge {{ task.get_status_badge_class }}">
+                                                    {{ task.get_status_display }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="badge {{ task.get_priority_badge_class }}">
+                                                    {{ task.get_priority_display }}
+                                                </span>
+                                            </td>
+                                            <td>{{ task.get_assignees_display }}</td>
+                                            <td>
+                                                {% if task.due_date %}
+                                                    {{ task.due_date|date:"M d, Y" }}
+                                                    {% if task.is_overdue %}
+                                                        <i class="bi bi-exclamation-triangle text-danger" title="Overdue"></i>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="text-muted">No due date</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <a href="{% url 'task_detail' task.id %}" class="btn btn-outline-primary btn-sm">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
+                                                {% if can_edit %}
+                                                    <a href="{% url 'task_edit' task.id %}" class="btn btn-outline-warning btn-sm">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-list-task display-4 text-muted"></i>
+                            <h6 class="mt-3">No Tasks</h6>
+                            <p class="text-muted">This sub-activity doesn't have any tasks yet.</p>
+                            {% if can_create_task %}
+                                <a href="{% url 'sub_activity_task_create' project.id main_activity.id sub_activity.id %}" class="btn btn-primary btn-sm">
+                                    <i class="bi bi-plus-circle"></i> Create First Task
+                                </a>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <!-- Statistics -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h6 class="mb-0">Statistics</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <div class="h4 text-primary">{{ sub_activity.get_task_count }}</div>
+                            <small class="text-muted">Total Tasks</small>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <div class="h4 text-success">{{ sub_activity.get_completed_task_count }}</div>
+                            <small class="text-muted">Completed</small>
+                        </div>
+                        <div class="col-12">
+                            <div class="h4 text-warning">{{ sub_activity.get_progress_percentage }}%</div>
+                            <small class="text-muted">Progress</small>
+                        </div>
+                    </div>
+                    
+                    <!-- Progress Bar -->
+                    <div class="mt-3">
+                        <div class="progress">
+                            <div class="progress-bar" role="progressbar" 
+                                 style="width: {{ sub_activity.get_progress_percentage }}%" 
+                                 aria-valuenow="{{ sub_activity.get_progress_percentage }}" 
+                                 aria-valuemin="0" aria-valuemax="100">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Files -->
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0">Files ({{ files.count }})</h6>
+                </div>
+                <div class="card-body">
+                    {% if can_edit %}
+<form method="post" enctype="multipart/form-data" class="mb-3">
+    {% csrf_token %}
+    {{ file_form.as_p }}
+    <button type="submit" name="upload_sub_activity_file" class="btn btn-primary">
+        <i class="bi bi-paperclip"></i> Add New File
+    </button>
+</form>
+{% endif %}
+
+                    {% if files %}
+                        {% for file in files %}
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <i class="{{ file.get_file_icon_class }}"></i>
+                                    <small>{{ file.filename }}</small>
+                                </div>
+                                <div>
+                                    <small class="text-muted">{{ file.get_file_size_display }}</small>
+                                    {% if can_edit %}
+                                        <a href="{% url 'sub_activity_file_delete' file.id %}" 
+                                           class="btn btn-outline-danger btn-sm ms-1"
+                                           onclick="return confirm('Delete this file?')">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted text-center">No files uploaded</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
